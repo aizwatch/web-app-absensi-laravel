@@ -347,7 +347,7 @@ function renderHarian(records){
       absentList.push({emp,badge:'Alfa',sh});
     } else {
       hadirCount++;
-      if(batas&&r.scan_masuk>batas) terlambatCount++;
+      if(batas&&r.scan_masuk>=batas) terlambatCount++;
     }
   });
   const total=allEmp.length;
@@ -419,7 +419,7 @@ function calcMonth(pin,rows,yr,mo){
   const alpha=workDays.filter(r=>!r.scan_masuk&&!r.catatan).length;
   const ket=workDays.filter(r=>r.catatan).length;
   const telatSekali=workDays.filter(r=>r.scan_masuk&&!r.catatan&&r.scan_masuk>=batasSetengah).length;
-  const telat=workDays.filter(r=>{if(!r.scan_masuk||r.catatan||r.scan_masuk>=batasSetengah)return false;return batasStr&&r.scan_masuk>batasStr;}).length;
+  const telat=workDays.filter(r=>{if(!r.scan_masuk||r.catatan||r.scan_masuk>=batasSetengah)return false;return batasStr&&r.scan_masuk>=batasStr;}).length;
   const hadirDecimal=workDays.reduce((sum,r)=>{
     if(r.catatan)return sum+1;
     if(!r.scan_masuk)return sum;

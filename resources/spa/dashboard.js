@@ -147,7 +147,7 @@ function _renderHarian(records) {
       absentList.push({ emp, badge: 'Alfa', shift });
     } else {
       hadirCount++;
-      if (batas && r.scan_masuk > batas) terlambatCount++;
+      if (batas && r.scan_masuk>=batas) terlambatCount++;
     }
   });
 
@@ -230,7 +230,7 @@ function _calcMonth(pin, rows, yr, mo) {
   const batasStr    = shift.batas_terlambat ? (shift.batas_terlambat + ':00') : null;
   const telat       = workDays.filter(r => {
     if (!r.scan_masuk || r.catatan || isSetengahHari(r.scan_masuk, batasSetengah)) return false;
-    return batasStr && r.scan_masuk > batasStr;
+    return batasStr && r.scan_masuk>=batasStr;
   }).length;
 
   const hadirDecimal = workDays.reduce((sum, r) => {

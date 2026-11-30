@@ -95,7 +95,7 @@ export function printLaporanPdf(data, bulan, filterPin) {
     const batasSetengah=shift&&shift.batas_setengah_hari;
     const jamPulang=((shift&&shift.jam_pulang)||'17:00')+':00';
     const veryLate=isSetengahHari(r.scan_masuk,batasSetengah);
-    const terlambat=!veryLate&&r.scan_masuk&&batas&&r.scan_masuk>batas;
+    const terlambat=!veryLate&&r.scan_masuk&&batas&&r.scan_masuk>=batas;
     const pulangCepat=r.scan_pulang&&r.scan_pulang<jamPulang;
 
     // Istirahat: hitung jika shift pakai ist_window DAN ada scan_masuk (termasuk veryLate)
@@ -163,7 +163,7 @@ export function printLaporanPdf(data, bulan, filterPin) {
     const alpha=workDays.filter(r=>!r.scan_masuk&&!r.catatan).length;
     const ket=workDays.filter(r=>r.catatan).length;
     const telatSekali=workDays.filter(r=>r.scan_masuk&&!r.catatan&&isSetengahHari(r.scan_masuk,shiftBatasSetengah)).length;
-    const telat=workDays.filter(r=>{if(!r.scan_masuk||r.catatan||isSetengahHari(r.scan_masuk,shiftBatasSetengah))return false;const batas=shift&&shift.batas_terlambat?(shift.batas_terlambat+':00'):null;return batas&&r.scan_masuk>batas;}).length;
+    const telat=workDays.filter(r=>{if(!r.scan_masuk||r.catatan||isSetengahHari(r.scan_masuk,shiftBatasSetengah))return false;const batas=shift&&shift.batas_terlambat?(shift.batas_terlambat+':00'):null;return batas&&r.scan_masuk>=batas;}).length;
     const istMerah=workDays.filter(r=>getIstPenalty(r)==='merah').length;
     const istPink=workDays.filter(r=>getIstPenalty(r)==='pink').length;
     const istKuning=workDays.filter(r=>getIstPenalty(r)==='kuning').length;

@@ -47,7 +47,7 @@ export function timeCell(val, type, shift) {
   if (type==='masuk') {
     const batas        = shift&&shift.batas_terlambat ? shift.batas_terlambat+':00' : null;
     if (isSetengahHari(val, shift&&shift.batas_setengah_hari)) return `<span class="cell-very-late">${fmtTime(val)}</span>`;
-    if (batas&&val>batas)   return `<span class="cell-late">${fmtTime(val)}</span>`;
+    if (batas&&val>=batas)   return `<span class="cell-late">${fmtTime(val)}</span>`;
     return `<span class="td-time cell-ok">${fmtTime(val)}</span>`;
   }
   if (type==='pulang') {
@@ -115,7 +115,7 @@ export function updateStats(data) {
     if(!r.scan_masuk) return false;
     const shift=getShiftForPin(r.pin);
     const batas=shift&&shift.batas_terlambat?shift.batas_terlambat+':00':null;
-    return batas?r.scan_masuk>batas:false;
+    return batas?r.scan_masuk>=batas:false;
   }).length;
   const durasiList=data.filter(r=>r.durasi_istirahat!=null&&r.durasi_istirahat>0).map(r=>r.durasi_istirahat);
   const avgIst=durasiList.length?Math.round(durasiList.reduce((a,b)=>a+b,0)/durasiList.length):null;
@@ -187,7 +187,7 @@ export function renderPersonalTable(data) {
       if(row&&row.scan_masuk){
         hadir++;
         const batas=shift&&shift.batas_terlambat?shift.batas_terlambat+':00':null;
-        if(batas&&row.scan_masuk>batas) telat++;
+        if(batas&&row.scan_masuk>=batas) telat++;
       } else if(row&&row.catatan) { /* keterangan — skip alpha */ }
       else { alpha++; }
     }
