@@ -945,6 +945,7 @@
   .status-telat    { background: rgba(217,119,6,0.14); color: #92400E; }
   .status-setengah { background: rgba(139,92,246,0.14); color: #6D28D9; }
   .status-missing-pulang { background: rgba(244,63,94,0.10); color: #BE123C; border: 1px dashed rgba(190,18,60,0.45); }
+  .status-pulang-awal { background: rgba(244,63,94,0.12); color: #BE123C; }
   .status-alpha    { background: rgba(220,38,38,0.12); color: #B91C1C; }
   .status-future   { background: transparent; color: var(--text-dim); }
   .status-libur    { background: var(--surface2); color: #57534E; }
@@ -956,6 +957,7 @@
   [data-theme="dark"] .status-telat { background: rgba(245,158,11,0.18); color: #FCD34D; }
   [data-theme="dark"] .status-setengah { background: rgba(167,139,250,0.18); color: #C4B5FD; }
   [data-theme="dark"] .status-missing-pulang { background: rgba(248,113,113,0.12); color: #FDA4AF; border-color: rgba(253,164,175,0.45); }
+  [data-theme="dark"] .status-pulang-awal { background: rgba(248,113,113,0.12); color: #FDA4AF; }
   [data-theme="dark"] .status-alpha { background: rgba(248,113,113,0.15); color: #FCA5A5; }
   [data-theme="dark"] .status-override { color: #6EE7B7; }
   [data-theme="dark"] .status-catatan { color: #93C5FD; }
@@ -1043,7 +1045,7 @@
     #tab-personal td:nth-child(n+3):nth-child(-n+6)::before {
       content: attr(data-label) " "; font-size: 12px; color: var(--text-muted);
     }
-    #tab-personal td:nth-child(7)::after { content: " mnt"; font-size: 12px; color: var(--text-muted); }
+    #tab-personal td:nth-child(7)::after { content: attr(data-unit); font-size: 12px; color: var(--text-muted); }
     #tab-personal .td-time, #tab-personal .td-durasi { font-size: 14px; font-variant-numeric: tabular-nums; }
     #tab-personal .td-tanggal { font-size: 13px; }
     #tab-personal .cell-late, #tab-personal .cell-very-late,

@@ -14,5 +14,6 @@ test('08:06 tepat = telat', () => assert.equal(key(row({ scan_masuk: '08:06:00' 
 test('08:30 masih telat', () => assert.equal(key(row({ scan_masuk: '08:30:00' })), 'telat'));
 test('08:31 = setengah', () => assert.equal(key(row({ scan_masuk: '08:31:00' })), 'setengah'));
 test('tanpa scan pulang (hari lampau) = missing-pulang', () => assert.equal(key(row({ scan_pulang: null })), 'missing-pulang'));
+test('pulang sebelum jam resmi = pulang-awal', () => assert.equal(key(row({ scan_pulang: '16:45:00' })), 'pulang-awal'));
 test('hari ini tanpa scan pulang = hadir', () => assert.equal(key(row({ scan_pulang: null }), { isToday: true }), 'hadir'));
 test('normal = hadir', () => assert.equal(key(row()), 'hadir'));

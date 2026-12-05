@@ -37,6 +37,8 @@ export function deriveStatus(row, shift, { isToday = false } = {}) {
   if (!row || !row.scan_masuk) return isToday ? { key: 'belum', text: 'Belum absen' } : { key: 'alpha', text: 'Tidak Hadir' };
   if (!isToday && !row.scan_pulang) return { key: 'missing-pulang', text: 'Pulang belum tercatat' };
   if (isSetengahHari(row.scan_masuk, shift && shift.batas_setengah_hari)) return { key: 'setengah', text: '½ Hari' };
+  const pulangResmi = (shift && (shift.jam_pulang_resmi || shift.jam_pulang)) || '17:00';
+  if (row.scan_pulang < pulangResmi + ':00') return { key: 'pulang-awal', text: 'Pulang awal' };
   const batas = shift && shift.batas_terlambat;
   if (batas && row.scan_masuk.slice(0, 5) >= batas.slice(0, 5)) {
     const toMin = t => (+t.slice(0, 2)) * 60 + (+t.slice(3, 5));
