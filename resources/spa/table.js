@@ -246,13 +246,14 @@ export function renderPersonalTable(data) {
            <button class="btn btn-ghost btn-xs" onclick="openRowHistory('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">Riwayat</button>
          </span>`:'';
     const todayAttr=dateStr===todayStr?' data-today="1"':'';
-    rows.push(`<tr class="${(isWeekend||isHoliday||isFuture)?'td-weekend':''}"${todayAttr}>
+    const hasScan=!!(row&&(row.scan_masuk||row.scan_istirahat1||row.scan_istirahat2||row.scan_pulang));
+    rows.push(`<tr class="${(isWeekend||isHoliday||isFuture)?'td-weekend':''}${hasScan?'':' no-scans'}"${todayAttr}>
       <td class="td-tanggal" data-label="">${formatTanggal(dateStr)}</td>
       <td class="td-hari" data-label="Hari" style="font-size:12px;color:var(--text-muted)"><span class="hari-full">${HARI[dayOfWeek]}</span><span class="hari-short">${HARI_LABELS[dayOfWeek]}</span></td>
       <td data-label="Masuk">${timeCell(row?row.scan_masuk:null,'masuk',shift)}</td>
-      <td data-label="Ist" ${isPast&&row&&row.scan_masuk&&row.has_ist_window&&(!row.scan_istirahat1||!row.scan_istirahat2)?'class="cell-missing"':''}>${ist1Cell}</td><td data-label="Kembali" ${isPast&&row&&row.scan_masuk&&row.has_ist_window&&(!row.scan_istirahat1||!row.scan_istirahat2)?'class="cell-missing"':''}>${ist2Cell}</td>
+      <td data-label="Istirahat" ${isPast&&row&&row.scan_masuk&&row.has_ist_window&&(!row.scan_istirahat1||!row.scan_istirahat2)?'class="cell-missing"':''}>${ist1Cell}</td><td data-label="Kembali" ${isPast&&row&&row.scan_masuk&&row.has_ist_window&&(!row.scan_istirahat1||!row.scan_istirahat2)?'class="cell-missing"':''}>${ist2Cell}</td>
       <td data-label="Pulang" ${isPast&&row&&row.scan_masuk&&!row.scan_pulang?'class="cell-missing"':''}>${timeCell(row?row.scan_pulang:null,'pulang',shift)}</td>
-      <td data-label="" data-unit="${row&&row.durasi_istirahat!=null?' mnt':''}">${durasi}</td>
+      <td data-label="Durasi" data-unit="${row&&row.durasi_istirahat!=null?' mnt':''}">${durasi}</td>
       <td data-label="Status">${statusHtml}${adminBtns}</td>
     </tr>`);
   }
