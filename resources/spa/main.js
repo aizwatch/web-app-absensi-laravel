@@ -104,7 +104,7 @@ Object.assign(window, {
   doLogin, doForceChangePw, doLogout: doLogoutGuarded,
 
   // picker
-  confirmPickerSelect, showPicker, changeMonth,
+  confirmPickerSelect, showPicker, changeMonth, loadPersonalAbsensi,
   _pickerSelect: (pin, nama) => selectEmployee(pin, nama),
 
   // settings — shifts

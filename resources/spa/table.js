@@ -138,21 +138,22 @@ export function updateLastUpdate(ts) {
 export async function loadPersonalAbsensi() {
   if (!state.selectedEmployee) return;
   const wrap=document.getElementById('personal-wrap');
-  const loading=document.createElement('div');
-  loading.className='loading-overlay';
-  loading.innerHTML='<div class="spinner"></div>';
-  wrap.appendChild(loading);
   const [year,month]=state.currentMonth.split('-').map(Number);
   const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
-  document.getElementById('p-month-label').textContent=label;
-  document.getElementById('p-table-month').textContent=label.toUpperCase();
+  const loading=document.createElement('div');
+  loading.className='loading-overlay';
+  loading.innerHTML=`<div class="spinner"></div><div class="loading-text">Memuat ${escHtml(label)}…</div>`;
+  wrap.appendChild(loading);
   try {
     const res=await fetch(`/api/absensi/karyawan/${encodeURIComponent(state.selectedEmployee.pin)}?bulan=${state.currentMonth}`,{headers:authHeaders()});
-    const {data}=await res.json();
-    renderPersonalTable(data||[]);
-  } catch(e) {
+    const json=await res.json();
+    if(!res.ok||!json.success) throw new Error();
+    renderPersonalTable(json.data||[]);
+    document.getElementById('p-month-label').textContent=label;
+    document.getElementById('p-table-month').textContent=label.toUpperCase();
+  } catch(_) {
     document.getElementById('personal-tbody').innerHTML=
-      `<tr><td colspan="8" style="text-align:center;color:var(--danger);padding:20px">Gagal memuat data: ${escHtml(e.message)}</td></tr>`;
+      `<tr><td colspan="8"><div class="empty-state"><div class="empty-text">Data gagal dimuat. Periksa koneksi lalu coba lagi.</div><button class="btn btn-ghost" style="margin-top:12px" onclick="loadPersonalAbsensi()">Coba lagi</button></div></td></tr>`;
   } finally {
     if(wrap.contains(loading)) wrap.removeChild(loading);
   }
@@ -189,6 +190,13 @@ export function renderPersonalTable(data) {
   for(const r of data) map[r.tanggal]=r;
   const shift=state.selectedEmployee?getShiftForPin(state.selectedEmployee.pin):null;
   renderPersonalLegend(shift);
+  if(!data.length){
+    const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">${icon('clipboard-list')}</div><div class="empty-text">Belum ada data scan untuk ${escHtml(label)}</div></div></td></tr>`;
+    ['ps-total','ps-hadir','ps-telat','ps-alpha'].forEach(id=>document.getElementById(id).textContent='—');
+    document.getElementById('p-badge').textContent='0 hari';
+    return;
+  }
   const todayStr=new Date().toLocaleDateString('sv-SE');
   let totalKerja=0,hadir=0,telat=0,alpha=0;
   const rows=[];

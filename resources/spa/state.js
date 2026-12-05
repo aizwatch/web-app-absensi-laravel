@@ -8,7 +8,7 @@ export const state = {
   // Picker / personal view
   selectedEmployee: null,   // { pin, nama }
   pegawaiList:      [],     // [{ pin, nama, ... }]
-  currentMonth:     new Date().toISOString().slice(0, 7), // YYYY-MM
+  currentMonth:     new Date().toLocaleDateString('sv-SE').slice(0, 7), // YYYY-MM
 
   // Settings
   appShifts:        [],

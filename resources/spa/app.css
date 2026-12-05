@@ -539,9 +539,10 @@
   .loading-overlay {
     position: absolute; inset: 0;
     background: var(--loading-bg);
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center;
     z-index: 10; border-radius: 12px;
   }
+  .loading-text { font-size: 12px; color: var(--text-muted); }
   .spinner {
     width: 28px; height: 28px;
     border: 2px solid var(--border);
