@@ -241,9 +241,9 @@ export function renderPersonalTable(data) {
     const _injRowPin=row?String(row.pin):(state.selectedEmployee?String(state.selectedEmployee.pin):null);
     const _injRowNama=row?(row.nama||''):(state.selectedEmployee?(state.selectedEmployee.nama||''):'');
     const adminBtns=(!isWeekend&&!isHoliday&&!isFuture&&state.authUser?.role==='admin'&&_injRowPin)
-      ?`<span style="display:inline-flex;gap:3px;margin-left:4px">
-           <button class="btn-icon" style="font-size:11px;padding:1px 4px" onclick="openInjectModal('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">${icon('settings')}</button>
-           <button class="btn-icon" style="font-size:11px;padding:1px 4px" onclick="openRowHistory('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">${icon('clipboard-list')}</button>
+      ?`<span class="row-actions">
+           <button class="btn btn-ghost btn-xs" onclick="openInjectModal('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">Koreksi</button>
+           <button class="btn btn-ghost btn-xs" onclick="openRowHistory('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">Riwayat</button>
          </span>`:'';
     const todayAttr=dateStr===todayStr?' data-today="1"':'';
     rows.push(`<tr class="${(isWeekend||isHoliday||isFuture)?'td-weekend':''}"${todayAttr}>

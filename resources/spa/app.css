@@ -300,6 +300,8 @@
   .btn-primary:active { transform: translateY(0); }
   .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
   .btn-ghost:hover { border-color: var(--text-muted); color: var(--text); }
+  .btn-xs { font-size: 12px; padding: 4px 8px; min-height: 32px; }
+  .row-actions { display: inline-flex; gap: 6px; margin-left: 6px; vertical-align: middle; }
   #btn-ganti-karyawan { display: none; }
 
   /* TABLE */
@@ -1047,6 +1049,7 @@
     #tab-personal .cell-late, #tab-personal .cell-very-late,
     #tab-personal .cell-early, #tab-personal .cell-ist-incomplete { padding: 1px 5px; }
     #tab-personal .td-status { font-size: 12px; }
+    #tab-personal .btn-xs { min-height: 44px; padding: 8px 10px; }
     #tab-personal .tgl-full, #tab-personal .tgl-m-date { display: none; }
     #tab-personal .tgl-short { display: inline; }
     #tab-personal .stat-label { font-size: 12px; letter-spacing: 0; white-space: normal; }
