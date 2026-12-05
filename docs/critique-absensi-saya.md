@@ -10,7 +10,7 @@
 1. Buka sesi baru di repo ini lalu minta, misalnya: *"Kerjakan temuan P0 dan P1 di `docs/critique-absensi-saya.md`"*. Skill Impeccable sudah ada di `.claude/skills/impeccable`, jadi bisa juga: `/impeccable adapt tab absensi saya, lihat docs/critique-absensi-saya.md`.
 2. Backend Laravel tidak wajib untuk melihat tab ini. Jalankan server tiruan (data contoh November–Desember 2026):
    ```bash
-   PORT=8790 ROLE=user node docs/critique-mock-server.js
+   PORT=8790 ROLE=user node docs/critique-mock-server.cjs
    ```
    Buka http://localhost:8790/ setelah mengisi `localStorage._auth = '{"token":"tok"}'` (di Playwright: `page.addInitScript`). Klik "‹" untuk melihat November. Pakai `ROLE=admin` untuk tampilan admin.
 3. Setelah `resources/spa/` diubah: jalankan `npm run build:spa` dan naikkan `?v=` di `public/index.html` (lihat CLAUDE.md).

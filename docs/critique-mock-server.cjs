@@ -1,5 +1,5 @@
 // Server tiruan untuk melihat tab "Absensi Saya" tanpa backend Laravel: file statis public/ + /api palsu.
-// Pakai: PORT=8790 ROLE=user node docs/critique-mock-server.js   (ROLE=admin untuk tampilan admin)
+// Pakai: PORT=8790 ROLE=user node docs/critique-mock-server.cjs   (ROLE=admin untuk tampilan admin)
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', 'public');
 const PORT = +process.env.PORT || 8790;
