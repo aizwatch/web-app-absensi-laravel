@@ -1,10 +1,15 @@
 import { state } from './state.js';
-import { escHtml, fmtTime, formatTanggal, showToast, setStatus, isSetengahHari, HARI, HARI_LABELS } from './utils.js';
+import { escHtml, fmtTime, formatTanggal, showToast, setStatus, isSetengahHari, deriveStatus, HARI, HARI_LABELS } from './utils.js';
 import { authHeaders } from './auth.js';
 import { getShiftForPin } from './settings.js';
 import { icon } from './icons.js';
 
 export const POLL_INTERVAL = 5000;
+
+const STATUS_ICONS = {
+  hadir:'check-circle', telat:'clock', setengah:'alert-triangle', 'missing-pulang':'x-circle',
+  alpha:'x', belum:'clock', catatan:'file-text', override:'check-circle',
+};
 
 // Admin: lihat Live untuk tanggal lain (null/hari ini = live normal)
 export function setLiveTanggal(tgl) {
@@ -182,7 +187,8 @@ export function renderPersonalTable(data) {
     const isToday=dateStr===todayStr;
     const isPast=!isWeekend&&!isHoliday&&!isFuture&&!isToday;
     const row=map[dateStr];
-    if(!isWeekend&&!isHoliday&&!isFuture){
+    const countsToday=isToday&&row&&row.scan_masuk;
+    if(!isWeekend&&!isHoliday&&!isFuture&&(!isToday||countsToday)){
       totalKerja++;
       if(row&&row.scan_masuk){
         hadir++;
@@ -204,10 +210,10 @@ export function renderPersonalTable(data) {
     if(isWeekend) statusHtml=`<span class="td-status status-libur">Libur</span>`;
     else if(isHoliday) statusHtml=`<span class="td-status status-libur" title="${escHtml(holiday.nama)}">${icon('calendar')} ${escHtml(holiday.nama)}</span>`;
     else if(isFuture) statusHtml=`<span class="td-status status-future">—</span>`;
-    else if(row&&row.catatan) statusHtml=`<span class="td-status status-catatan" title="${escHtml(row.catatan)}">${icon('file-text')} ${escHtml(row.catatan)}</span>`;
-    else if(row&&row.override){const ovLabel=escHtml(row.override.nama||(row.override.tipe==='pulang_awal'?'Pulang Awal':'Ganti Shift'));statusHtml=`<span class="td-status status-override" title="${ovLabel}">${icon('edit')} ${ovLabel}</span>`;}
-    else if(row&&row.scan_masuk) statusHtml=`<span class="td-status status-hadir">Hadir</span>`;
-    else statusHtml=`<span class="td-status status-alpha">Tidak Hadir</span>`;
+    else {
+      const s=deriveStatus(row,shift,{isToday});
+      statusHtml=`<span class="td-status status-${s.key}" title="${escHtml(s.text)}">${icon(STATUS_ICONS[s.key])} ${escHtml(s.text)}</span>`;
+    }
     const _injRowPin=row?String(row.pin):(state.selectedEmployee?String(state.selectedEmployee.pin):null);
     const _injRowNama=row?(row.nama||''):(state.selectedEmployee?(state.selectedEmployee.nama||''):'');
     const adminBtns=(!isWeekend&&!isHoliday&&!isFuture&&state.authUser?.role==='admin'&&_injRowPin)
