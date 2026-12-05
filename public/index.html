@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LT Absensi">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/build/spa/app.css?v=24">
+<link rel="stylesheet" href="/build/spa/app.css?v=25">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -141,9 +141,12 @@
           <span class="month-label" id="p-month-label">—</span>
           <button onclick="changeMonth(1)" title="Bulan berikutnya">›</button>
         </div>
+        <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-primary" id="btn-absen-wajah" onclick="openFaceScan()" style="display:none"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/></svg> Absen Wajah</button>
         <div style="position:relative">
           <button class="btn btn-ghost" id="btn-ganti-karyawan" onclick="showPicker()"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Ganti Karyawan</button>
           <div id="picker-dropdown" style="display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:999;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.18);min-width:220px;max-height:280px;overflow-y:auto;padding:6px 0"></div>
+        </div>
         </div>
       </div>
       <div class="personal-header">
@@ -408,6 +411,7 @@
         <div class="admin-nav-label">Sistem</div>
         <button class="admin-nav-item admin-stab-btn" id="anav-sync" role="tab" aria-selected="false" onclick="showAdminSection('sync',this)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sinkronisasi</button>
         <button class="admin-nav-item admin-stab-btn" id="anav-resetpw" role="tab" aria-selected="false" onclick="showAdminSection('resetpw',this)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Reset Password</button>
+        <button class="admin-nav-item admin-stab-btn" id="anav-face" role="tab" aria-selected="false" onclick="showAdminSection('face',this)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/></svg> Absen Wajah</button>
       </div>
     </nav>
 
@@ -904,6 +908,8 @@
         </div>
       </div>
 
+      <div class="admin-stab-pane" id="astab-face"></div>
+
       <div class="admin-stab-pane" id="pstab-resetpw">
         <div style="max-width:420px">
           <p class="hint" style="margin-bottom:18px">Reset password karyawan. Sistem akan generate password sementara 6 karakter. Berikan password tersebut ke karyawan untuk login. User wajib atur password baru saat login. Sesi aktif user akan diakhiri.</p>
@@ -1300,7 +1306,7 @@
   </div>
 </div>
 
-<script type="module" src="/build/spa/app.js?v=25"></script>
+<script type="module" src="/build/spa/app.js?v=26"></script>
 
 
 </body>

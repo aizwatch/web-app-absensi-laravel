@@ -46,6 +46,10 @@ import {
   cropZoom, cropSave, cropCancel,
 } from './admin.js';
 import {
+  initFaceScan, openFaceScan, closeFaceScan, captureFace,
+  faceAddLocation, faceSetLoc, faceRemoveLoc, faceRenderEmps, faceTogglePin, faceResetEnroll, faceSaveSettings,
+} from './face.js';
+import {
   openLaporanModal, closeLaporanModal, generateLaporan,
 } from './laporan.js';
 import {
@@ -86,6 +90,10 @@ async function doLogoutGuarded() {
 
 // ── EXPOSE TO window (required by inline onclick= in HTML) ──
 Object.assign(window, {
+  // absen wajah
+  openFaceScan, closeFaceScan, captureFace,
+  faceAddLocation, faceSetLoc, faceRemoveLoc, faceRenderEmps, faceTogglePin, faceResetEnroll, faceSaveSettings,
+
   // icons
   icon,
   // theme & nav
@@ -168,6 +176,7 @@ async function afterLogin() {
   }
   updatePendingBadge();
   populateAmAdminPinSelect();
+  initFaceScan();
   _startPolling();
 }
 setAfterLogin(afterLogin);

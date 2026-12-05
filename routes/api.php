@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsensiController;
 use App\Http\Controllers\AbsensiMandiriController;
 use App\Http\Controllers\AttLogController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\FaceScanController;
 use App\Http\Controllers\PegawaiController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\WebhookController;
@@ -67,6 +68,18 @@ Route::middleware([AuthMiddleware::class . ':admin'])->group(function () {
     Route::post('att_log/scan',   [AttLogController::class, 'store']);
     Route::put('att_log/scan',    [AttLogController::class, 'update']);
     Route::delete('att_log/scan', [AttLogController::class, 'destroy']);
+});
+
+// ── Face Scan (pilot, whitelist di settings face_scan.pins) ──
+Route::middleware(AuthMiddleware::class)->group(function () {
+    Route::get('face/status',  [FaceScanController::class, 'status']);
+    Route::post('face/enroll', [FaceScanController::class, 'enroll'])->middleware('throttle:10,1');
+    Route::post('face/scan',   [FaceScanController::class, 'scan'])->middleware('throttle:10,1');
+});
+Route::middleware([AuthMiddleware::class . ':admin'])->group(function () {
+    Route::get('face/enrolled',       [FaceScanController::class, 'enrolled']);
+    Route::get('face/foto',           [FaceScanController::class, 'foto']);
+    Route::delete('face/{pin}/enroll', [FaceScanController::class, 'reset']);
 });
 
 // ── Webhook — validasi via cloud_id, tidak butuh auth ──

@@ -32,5 +32,8 @@
     "bugs": {
         "url": "https://github.com/aizwatch/web-app-absensi-laravel/issues"
     },
-    "homepage": "https://github.com/aizwatch/web-app-absensi-laravel#readme"
+    "homepage": "https://github.com/aizwatch/web-app-absensi-laravel#readme",
+    "dependencies": {
+        "@vladmandic/face-api": "^1.7.15"
+    }
 }

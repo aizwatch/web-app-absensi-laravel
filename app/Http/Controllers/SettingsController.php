@@ -51,6 +51,21 @@ class SettingsController extends Controller
                 DB::table('pegawai')->where('pegawai_departemen', $from)->update(['pegawai_departemen' => $to]);
         }
 
+        if (isset($data['face_scan']) && is_array($data['face_scan'])) {
+            $f = $data['face_scan'];
+            $locs = array_filter((array) ($f['locations'] ?? []), fn ($l) => is_numeric($l['lat'] ?? null) && is_numeric($l['lng'] ?? null));
+            SettingsManager::set('face_scan', [
+                'pins'      => array_values(array_unique(array_map('strval', (array) ($f['pins'] ?? [])))),
+                'locations' => array_values(array_map(fn ($l) => [
+                    'nama'     => trim((string) ($l['nama'] ?? '')) ?: 'Lokasi',
+                    'lat'      => (float) $l['lat'],
+                    'lng'      => (float) $l['lng'],
+                    'radius_m' => max(10, (int) ($l['radius_m'] ?? 100)),
+                ], $locs)),
+                'threshold' => min(0.7, max(0.3, (float) ($f['threshold'] ?? 0.5))),
+            ]);
+        }
+
         if (isset($data['idcard']) && is_array($data['idcard'])) {
             // url design hanya diubah lewat uploadIdCard
             $cur = SettingsManager::get('idcard', []);

@@ -4,12 +4,14 @@ import { authHeaders } from './auth.js';
 import { populatePickerSelect, initPicker } from './picker.js';
 import { ensureSettingsLoaded, renderDepartmentsCard, isSettingsDirty } from './settings.js';
 import { icon } from './icons.js';
+import { initFaceAdmin } from './face.js';
 import { idcardLayout, renderFront, initIdCardAdmin, uploadCutoutFile } from './idcard.js';
 
 const ADMIN_SECTION_PANES = {
   scan: 'astab-attlog', pegawai: 'astab-pegawai', dept: 'astab-dept', rekap: 'astab-filter',
   sync: 'astab-sync', shift: 'pstab-shifts', penugasan: 'pstab-assign', libur: 'pstab-holidays',
   override: 'pstab-overrides', resetpw: 'pstab-resetpw', idcard: 'astab-idcard',
+  face: 'astab-face',
 };
 const SETTINGS_SECTIONS = ['shift', 'penugasan', 'libur', 'override', 'resetpw', 'dept'];
 
@@ -21,6 +23,7 @@ export function showAdminSection(key, btn) {
   if (key === 'sync') { loadSyncDevices(); populateSyncUserSelect(); }
   if (key === 'dept') renderDepartmentsCard();
   if (key === 'idcard') initIdCardAdmin();
+  if (key === 'face') initFaceAdmin();
   if (SETTINGS_SECTIONS.includes(key)) ensureSettingsLoaded();
 }
 
@@ -77,7 +80,7 @@ export function renderRawScans(data) {
       <td>${escHtml(r.nama||'—')}</td>
       <td style="font-family:var(--font-mono);font-size:12px">${escHtml(String(r.pin))}</td>
       <td>
-        <span id="raw-view-dt-${i}" style="font-family:var(--font-mono);font-size:13px">${escHtml(r.scan_date)}</span>
+        <span id="raw-view-dt-${i}" style="font-family:var(--font-mono);font-size:13px">${escHtml(r.scan_date)}</span>${r.sn==='FACE'?` <a href="/api/face/foto?pin=${encodeURIComponent(r.pin)}&at=${encodeURIComponent(r.scan_date)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Foto absen wajah">📷</a>`:''}
         <input id="raw-edit-dt-${i}" type="datetime-local" value="${r.scan_date.replace(' ','T').slice(0,16)}" style="display:none" />
       </td>
       <td style="white-space:nowrap">
