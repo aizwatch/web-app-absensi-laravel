@@ -166,6 +166,21 @@ export function changeMonth(delta) {
   loadPersonalAbsensi();
 }
 
+function renderPersonalLegend(shift) {
+  const el=document.getElementById('personal-legend');
+  if(!el) return;
+  const batas=shift&&shift.batas_terlambat?shift.batas_terlambat:'08:06';
+  const setengah=shift&&shift.batas_setengah_hari?shift.batas_setengah_hari:'08:30';
+  const pulang=(shift&&(shift.jam_pulang_resmi||shift.jam_pulang))||'17:00';
+  const item=(style,text)=>`<div class="legend-item"><div class="legend-dot" style="${style}"></div>${escHtml(text)}</div>`;
+  el.innerHTML=[
+    item('background:var(--surface2);border:1px solid var(--border)','Hadir'),
+    item('background:rgba(217,119,6,0.25)','Terlambat ≥ '+batas),
+    item('background:rgba(139,92,246,0.25)','½ hari ≥ '+setengah),
+    item('background:rgba(244,63,94,0.20)','Pulang < '+pulang),
+  ].join('');
+}
+
 export function renderPersonalTable(data) {
   const tbody=document.getElementById('personal-tbody');
   const [year,month]=state.currentMonth.split('-').map(Number);
@@ -173,6 +188,7 @@ export function renderPersonalTable(data) {
   const map={};
   for(const r of data) map[r.tanggal]=r;
   const shift=state.selectedEmployee?getShiftForPin(state.selectedEmployee.pin):null;
+  renderPersonalLegend(shift);
   const todayStr=new Date().toLocaleDateString('sv-SE');
   let totalKerja=0,hadir=0,telat=0,alpha=0;
   const rows=[];

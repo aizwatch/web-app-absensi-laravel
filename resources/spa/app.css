@@ -1054,8 +1054,7 @@
     #tab-personal .personal-meta { font-size: 12px; }
     #tab-personal .table-title, #tab-personal .total-badge { font-size: 12px; }
     #tab-personal tr[data-today] { background: var(--accent-glow); box-shadow: inset 3px 0 0 var(--accent); }
-    #tab-personal tr.empty-row { display: block; padding: 0; border: 0; background: none; box-shadow: none; }
-    #tab-personal tr.empty-row td { display: block; font-size: 14px; font-weight: 400; }
+    #tab-personal td[colspan] { font-size: 14px; font-weight: 400; }
     header { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
     /* tab-live mobile: hide tanggal+hari, give more space to data */
