@@ -29,7 +29,7 @@ import {
   adminResetUserPassword,
   renderDepartmentsCard, addDepartment, removeDepartment, editDepartment, renameDepartment,
 } from './settings.js';
-import { pollAbsensi, changeMonth, loadPersonalAbsensi, setLiveTanggal } from './table.js';
+import { pollAbsensi, changeMonth, goThisMonth, loadPersonalAbsensi, setLiveTanggal } from './table.js';
 import { applyFilter, resetFilter, exportFilter, switchFilterStab, applyBermasalah, toggleBermasalahDetail } from './filter.js';
 import {
   openInjectModal, closeInjectModal, toggleInjAlasan,
@@ -104,8 +104,7 @@ Object.assign(window, {
   doLogin, doForceChangePw, doLogout: doLogoutGuarded,
 
   // picker
-  confirmPickerSelect, showPicker, changeMonth, loadPersonalAbsensi,
-  _pickerSelect: (pin, nama) => selectEmployee(pin, nama),
+  confirmPickerSelect, showPicker, changeMonth, goThisMonth, loadPersonalAbsensi,
 
   // settings — shifts
   openShiftForm, cancelShiftForm, submitShiftForm, deleteShift, autoFillBatasNew,
@@ -249,6 +248,13 @@ document.addEventListener('visibilitychange', () => {
       loadPersonalAbsensi();
     }
   }
+});
+
+// Esc menutup modal teratas lewat tombol tutupnya sendiri (jadi pembersihan tiap modal tetap jalan).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.modal-overlay.open, .dash-modal-overlay.open')].pop();
+  open?.querySelector('.modal-close, .dash-close-btn')?.click();
 });
 
 // ── BOOT AUTH ──

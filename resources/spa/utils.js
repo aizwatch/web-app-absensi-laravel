@@ -12,7 +12,7 @@ export function escHtml(str) {
 }
 
 export function formatTanggal(str) {
-  if (!str) return '—';
+  if (!str) return '-';
   const d    = new Date(str + 'T00:00:00');
   const full = d.toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' });
   const hari = HARI_LABELS[d.getDay()];

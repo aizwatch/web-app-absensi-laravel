@@ -16,20 +16,41 @@ export async function initPicker() {
 export function populatePickerSelect() {
   const sel = document.getElementById('picker-select');
   if (sel) {
-    sel.innerHTML = `<option value="">— Pilih nama karyawan —</option>` +
+    sel.innerHTML = `<option value="">Pilih nama karyawan</option>` +
       state.pegawaiList.map(p =>
         `<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)}</option>`
       ).join('');
   }
   const dd = document.getElementById('picker-dropdown');
   if (dd) {
-    dd.innerHTML = state.pegawaiList.map(p =>
-      `<div class="picker-dd-item" data-pin="${escHtml(String(p.pin))}" data-nama="${escHtml(p.nama)}"
-        style="padding:10px 16px;cursor:pointer;font-size:14px;color:var(--text);transition:background 0.15s"
-        onmouseenter="this.style.background='var(--surface2)'" onmouseleave="this.style.background=''"
-        onclick="window._pickerSelect('${escHtml(String(p.pin))}','${escHtml(p.nama)}')"
-      >${escHtml(p.nama)}</div>`
-    ).join('');
+    dd.innerHTML = `<input type="search" class="picker-dd-search" placeholder="Cari nama…" aria-label="Cari karyawan" autocomplete="off">` +
+      state.pegawaiList.map(p =>
+        `<button type="button" class="picker-dd-item" data-pin="${escHtml(String(p.pin))}" data-nama="${escHtml(p.nama)}">${escHtml(p.nama)}</button>`
+      ).join('') +
+      `<div class="picker-dd-empty" hidden>Tidak ada yang cocok</div>`;
+    dd.onclick = (e) => {
+      const b = e.target.closest('.picker-dd-item');
+      if (!b) return;
+      closePicker();
+      selectEmployee(b.dataset.pin, b.dataset.nama);
+    };
+    dd.oninput = (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      let shown = 0;
+      dd.querySelectorAll('.picker-dd-item').forEach(b => {
+        const ok = b.dataset.nama.toLowerCase().includes(q);
+        b.hidden = !ok;
+        if (ok) shown++;
+      });
+      dd.querySelector('.picker-dd-empty').hidden = shown > 0;
+    };
+    dd.onkeydown = (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const nav = [dd.querySelector('.picker-dd-search'), ...dd.querySelectorAll('.picker-dd-item:not([hidden])')];
+      const i = nav.indexOf(document.activeElement);
+      e.preventDefault();
+      nav[e.key === 'ArrowDown' ? Math.min(i + 1, nav.length - 1) : Math.max(i - 1, 0)].focus();
+    };
   }
 }
 
@@ -43,22 +64,31 @@ export function confirmPickerSelect() {
 }
 
 let _pickerOutsideHandler = null;
+let _pickerKeyHandler = null;
+function closePicker() {
+  const dd = document.getElementById('picker-dropdown');
+  if (dd) dd.style.display = 'none';
+  document.getElementById('btn-ganti-karyawan')?.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('mousedown', _pickerOutsideHandler);
+  document.removeEventListener('keydown', _pickerKeyHandler);
+  _pickerOutsideHandler = _pickerKeyHandler = null;
+}
 export function showPicker() {
   const dd = document.getElementById('picker-dropdown');
   if (!dd) return;
-  const isOpen = dd.style.display !== 'none';
-  dd.style.display = isOpen ? 'none' : 'block';
-  if (!isOpen) {
-    if (_pickerOutsideHandler) document.removeEventListener('mousedown', _pickerOutsideHandler);
-    _pickerOutsideHandler = (e) => {
-      if (!dd.contains(e.target) && !document.getElementById('btn-ganti-karyawan').contains(e.target)) {
-        dd.style.display = 'none';
-        document.removeEventListener('mousedown', _pickerOutsideHandler);
-        _pickerOutsideHandler = null;
-      }
-    };
-    setTimeout(() => document.addEventListener('mousedown', _pickerOutsideHandler), 0);
-  }
+  if (dd.style.display !== 'none') { closePicker(); return; }
+  const trigger = document.getElementById('btn-ganti-karyawan');
+  const search = dd.querySelector('.picker-dd-search');
+  dd.style.display = 'block';
+  trigger.setAttribute('aria-expanded', 'true');
+  if (search) { search.value = ''; dd.oninput({ target: search }); }
+  const outside = (e) => { if (!dd.contains(e.target) && !trigger.contains(e.target)) closePicker(); };
+  const onKey = (e) => { if (e.key === 'Escape') { closePicker(); trigger.focus(); } };
+  _pickerOutsideHandler = outside;
+  _pickerKeyHandler = onKey;
+  setTimeout(() => document.addEventListener('mousedown', outside), 0);
+  document.addEventListener('keydown', onKey);
+  if (search && matchMedia('(hover: hover)').matches) search.focus();
 }
 
 export async function selectEmployee(pin, nama) {
@@ -74,7 +104,7 @@ export async function selectEmployee(pin, nama) {
 export function updatePersonalMeta() {
   if (!state.selectedEmployee) return;
   const shift = getShiftForPin(state.selectedEmployee.pin);
-  const shiftNama = shift ? shift.nama : '—';
+  const shiftNama = shift ? shift.nama : '-';
   document.getElementById('p-meta').textContent =
     `PIN ${state.selectedEmployee.pin} | Shift: ${shiftNama}`;
 }

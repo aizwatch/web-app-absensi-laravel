@@ -45,5 +45,5 @@ export function icon(name, cls = '') {
   const path = ICONS[name];
   if (!path) return '';
   const extra = cls ? ` ${cls}` : '';
-  return `<svg class="icon${extra}" viewBox="0 0 256 256" fill="currentColor">${path}</svg>`;
+  return `<svg class="icon${extra}" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor">${path}</svg>`;
 }

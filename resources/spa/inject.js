@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 
 export function openInjectModal(pin, tanggal, nama) {
   state.injPin=pin; state.injTanggal=tanggal;
-  document.getElementById('inj-title').textContent=nama?`— ${nama} (${tanggal})`:`— ${tanggal}`;
+  document.getElementById('inj-title').textContent=nama?`${nama} (${tanggal})`:`${tanggal}`;
   document.getElementById('inj-alasan').value='lembur';
   document.getElementById('inj-jam-masuk').value='';
   document.getElementById('inj-jam-pulang').value='';
@@ -15,7 +15,7 @@ export function openInjectModal(pin, tanggal, nama) {
   document.getElementById('inj-jam-lainnya-2').value='';
   document.getElementById('inj-keterangan').value='';
   const sel=document.getElementById('inj-shift-id');
-  sel.innerHTML=state.appShifts.map(s=>`<option value="${escHtml(s.id)}">${escHtml(s.nama)}</option>`).join('')||'<option value="">— Belum ada shift —</option>';
+  sel.innerHTML=state.appShifts.map(s=>`<option value="${escHtml(s.id)}">${escHtml(s.nama)}</option>`).join('')||'<option value="">Belum ada shift</option>';
   toggleInjAlasan();
   document.getElementById('modal-inject-row').classList.add('open');
 }
@@ -97,7 +97,7 @@ export async function confirmInjectModal() {
 }
 
 export async function openRowHistory(pin, tanggal, nama) {
-  document.getElementById('hist-title').textContent=nama?`— ${nama} (${tanggal})`:`— ${tanggal}`;
+  document.getElementById('hist-title').textContent=nama?`${nama} (${tanggal})`:`${tanggal}`;
   const body=document.getElementById('hist-body');
   body.innerHTML=`<p style="color:var(--text-muted);text-align:center;padding:16px">Memuat…</p>`;
   document.getElementById('modal-row-history').classList.add('open');
@@ -121,7 +121,7 @@ export async function openRowHistory(pin, tanggal, nama) {
   const alasanIcons={lembur:icon('moon'),sakit:icon('hospital'),customer_visit:icon('car'),setengah_hari_pagi:icon('sunrise'),setengah_hari_siang:icon('cloud-sun'),ganti_shift:icon('refresh-cw'),lainnya:icon('file-text')};
   const rows=[];
 
-  // scan_note entry — selalu tampil jika ada (siapapun yang buat)
+  // scan_note entry, selalu tampil jika ada (siapapun yang buat)
   if(scanNoteEntry){
     rows.push(`<div style="display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px">
       <span style="font-size:18px">${icon('file-text')}</span>
@@ -138,14 +138,14 @@ export async function openRowHistory(pin, tanggal, nama) {
     const detail=o.tipe==='absen_inject'
       ?`${o.nama}${o.jam_masuk?' ('+o.jam_masuk+'→'+(o.jam_pulang||'')+')':(o.jam_pulang?' (→'+o.jam_pulang+')':'')}`
       :o.tipe==='ganti_shift'
-        ?`${o.nama} — shift: ${state.appShifts.find(s=>s.id===o.shift_id)?.nama||o.shift_id}`
-        :`${o.nama} — pulang ${o.jam_pulang}`;
+        ?`${o.nama}, shift: ${state.appShifts.find(s=>s.id===o.shift_id)?.nama||o.shift_id}`
+        :`${o.nama}, pulang ${o.jam_pulang}`;
     const byAt=[o.created_by,o.created_at?new Date(o.created_at).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):null].filter(Boolean).join(' · ');
     rows.push(`<div style="display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px">
       <span style="font-size:18px">${icn}</span>
       <div style="flex:1">
         <div style="font-size:13px;font-weight:600">${escHtml(detail)}</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escHtml(byAt||'—')}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escHtml(byAt||'-')}</div>
       </div>
       <button class="btn-icon del" title="Hapus" onclick="deleteOverride('${escHtml(o.id)}').then(()=>openRowHistory('${escHtml(String(pin))}','${escHtml(tanggal)}','${escHtml(nama||'')}'))">${icon('trash-2')}</button>
     </div>`);

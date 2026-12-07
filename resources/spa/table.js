@@ -48,7 +48,7 @@ export async function pollAbsensi() {
 }
 
 export function timeCell(val, type, shift) {
-  if (!val) return `<span class="td-time empty">—</span>`;
+  if (!val) return `<span class="td-time empty">-</span>`;
   if (type==='masuk') {
     const batas        = shift&&shift.batas_terlambat ? shift.batas_terlambat+':00' : null;
     if (isSetengahHari(val, shift&&shift.batas_setengah_hari)) return `<span class="cell-very-late">${fmtTime(val)}</span>`;
@@ -71,17 +71,17 @@ export function renderTable(tbodyId, data, isLive) {
     const absent   = !row.scan_masuk&&!row.scan_pulang;
     const rowClass = absent?'row-absent':(i===0&&isLive&&state.prevTotal>0?'new-entry':'');
     const durasi   = row.durasi_istirahat;
-    const durasiCell=durasi!=null?`<span class="td-durasi${durasi===0?' zero':''}">${durasi}</span>`:`<span class="td-durasi zero">—</span>`;
+    const durasiCell=durasi!=null?`<span class="td-durasi${durasi===0?' zero':''}">${durasi}</span>`:`<span class="td-durasi zero">-</span>`;
     const ist1Only=row.scan_istirahat1&&!row.scan_istirahat2;
     const ist2Only=!row.scan_istirahat1&&row.scan_istirahat2;
     const istIncomplete=row.has_ist_window&&(ist1Only||ist2Only);
     const ist1Cell=istIncomplete?`<span class="cell-ist-incomplete">${fmtTime(row.scan_istirahat1||row.scan_istirahat2)}</span>`:timeCell(row.scan_istirahat1,'ist',shift);
-    const ist2Cell=istIncomplete?`<span class="td-time empty">—</span>`:timeCell(row.scan_istirahat2,'ist',shift);
-    const liveHari=row.tanggal?HARI_LABELS[new Date(row.tanggal+'T00:00:00').getDay()]:'—';
+    const ist2Cell=istIncomplete?`<span class="td-time empty">-</span>`:timeCell(row.scan_istirahat2,'ist',shift);
+    const liveHari=row.tanggal?HARI_LABELS[new Date(row.tanggal+'T00:00:00').getDay()]:'-';
     return `<tr class="${rowClass}">
       <td class="td-tanggal" data-label="">${formatTanggal(row.tanggal)}</td>
       <td class="td-hari-live" data-label="Hari">${liveHari}</td>
-      <td data-label="Nama"><div class="td-name">${escHtml(row.nama||'—')}</div></td>
+      <td data-label="Nama"><div class="td-name">${escHtml(row.nama||'-')}</div></td>
       <td data-label="Masuk">${timeCell(row.scan_masuk,'masuk',shift)}</td>
       <td data-label="Mulai Istirahat">${ist1Cell}</td><td data-label="Selesai Istirahat">${ist2Cell}</td>
       <td data-label="Pulang">${timeCell(row.scan_pulang,'pulang',shift)}</td>
@@ -99,7 +99,7 @@ export function renderTable(tbodyId, data, isLive) {
       .map(p => `<tr class="row-belum-absen">
         <td class="td-tanggal" data-label="">${formatTanggal(todayStr)}</td>
         <td class="td-hari-live" data-label="Hari">${todayHari}</td>
-        <td data-label="Nama"><div class="td-name">${escHtml(p.nama||'—')}</div></td>
+        <td data-label="Nama"><div class="td-name">${escHtml(p.nama||'-')}</div></td>
         <td colspan="5" data-label="" style="text-align:center;font-size:12px;opacity:0.7">Belum Absen</td>
       </tr>`);
   }
@@ -128,32 +128,41 @@ export function updateStats(data) {
   document.getElementById('stat-in').textContent     =sudahMasuk;
   document.getElementById('stat-out').textContent    =sudahPulang;
   document.getElementById('stat-late').textContent   =terlambat;
-  document.getElementById('stat-avg-ist').textContent=avgIst!=null?avgIst+' mnt':'—';
+  document.getElementById('stat-avg-ist').textContent=avgIst!=null?avgIst+' mnt':'-';
 }
 
 export function updateLastUpdate(ts) {
   document.getElementById('last-update').textContent='Update: '+new Date(ts).toLocaleTimeString('id-ID');
 }
 
+let personalSeq=0;
+const thisMonth=()=>new Date().toLocaleDateString('sv-SE').slice(0,7);
+
 export async function loadPersonalAbsensi() {
   if (!state.selectedEmployee) return;
+  const my=++personalSeq;
   const wrap=document.getElementById('personal-wrap');
   const [year,month]=state.currentMonth.split('-').map(Number);
   const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+  document.getElementById('p-month-label').textContent=label;
+  document.getElementById('p-table-month').textContent=label;
+  document.getElementById('p-next-month').disabled=state.currentMonth>=thisMonth();
   const loading=document.createElement('div');
   loading.className='loading-overlay';
+  loading.setAttribute('role','status');
   loading.innerHTML=`<div class="spinner"></div><div class="loading-text">Memuat ${escHtml(label)}…</div>`;
   wrap.appendChild(loading);
   try {
     const res=await fetch(`/api/absensi/karyawan/${encodeURIComponent(state.selectedEmployee.pin)}?bulan=${state.currentMonth}`,{headers:authHeaders()});
     const json=await res.json();
+    if(my!==personalSeq) return;
     if(!res.ok||!json.success) throw new Error();
     renderPersonalTable(json.data||[]);
-    document.getElementById('p-month-label').textContent=label;
-    document.getElementById('p-table-month').textContent=label.toUpperCase();
   } catch(_) {
+    if(my!==personalSeq) return;
+    ['ps-total','ps-hadir','ps-telat','ps-alpha','p-badge'].forEach(id=>document.getElementById(id).textContent='-');
     document.getElementById('personal-tbody').innerHTML=
-      `<tr><td colspan="8"><div class="empty-state"><div class="empty-text">Data gagal dimuat. Periksa koneksi lalu coba lagi.</div><button class="btn btn-ghost" style="margin-top:12px" onclick="loadPersonalAbsensi()">Coba lagi</button></div></td></tr>`;
+      `<tr><td colspan="8"><div class="empty-state"><div class="empty-text">Data ${escHtml(label)} gagal dimuat. Periksa koneksi lalu coba lagi.</div><button class="btn btn-ghost" style="margin-top:12px" onclick="loadPersonalAbsensi()">Coba lagi</button></div></td></tr>`;
   } finally {
     if(wrap.contains(loading)) wrap.removeChild(loading);
   }
@@ -163,7 +172,15 @@ export function changeMonth(delta) {
   let [y,m]=state.currentMonth.split('-').map(Number);
   m+=delta;
   if(m>12){m=1;y++;} if(m<1){m=12;y--;}
-  state.currentMonth=`${y}-${String(m).padStart(2,'0')}`;
+  const next=`${y}-${String(m).padStart(2,'0')}`;
+  if(next>thisMonth()) return;
+  state.currentMonth=next;
+  loadPersonalAbsensi();
+}
+
+export function goThisMonth() {
+  if(state.currentMonth===thisMonth()) return;
+  state.currentMonth=thisMonth();
   loadPersonalAbsensi();
 }
 
@@ -173,12 +190,14 @@ function renderPersonalLegend(shift) {
   const batas=shift&&shift.batas_terlambat?shift.batas_terlambat:'08:06';
   const setengah=shift&&shift.batas_setengah_hari?shift.batas_setengah_hari:'08:30';
   const pulang=(shift&&(shift.jam_pulang_resmi||shift.jam_pulang))||'17:00';
-  const item=(style,text)=>`<div class="legend-item"><div class="legend-dot" style="${style}"></div>${escHtml(text)}</div>`;
+  const item=(cls,text)=>`<div class="legend-item"><div class="legend-dot ${cls}"></div>${escHtml(text)}</div>`;
   el.innerHTML=[
-    item('background:var(--surface2);border:1px solid var(--border)','Hadir'),
-    item('background:rgba(217,119,6,0.25)','Terlambat ≥ '+batas),
-    item('background:rgba(139,92,246,0.25)','½ hari ≥ '+setengah),
-    item('background:rgba(244,63,94,0.20)','Pulang < '+pulang),
+    item('ld-hadir','Hadir'),
+    item('ld-libur','Libur'),
+    item('ld-telat','Terlambat ≥ '+batas),
+    item('ld-setengah','½ hari ≥ '+setengah),
+    item('ld-pulang','Pulang awal < '+pulang),
+    item('ld-ist','Istirahat hanya 1x scan'),
   ].join('');
 }
 
@@ -192,9 +211,9 @@ export function renderPersonalTable(data) {
   renderPersonalLegend(shift);
   if(!data.length){
     const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
-    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">${icon('clipboard-list')}</div><div class="empty-text">Belum ada data scan untuk ${escHtml(label)}</div></div></td></tr>`;
-    ['ps-total','ps-hadir','ps-telat','ps-alpha'].forEach(id=>document.getElementById(id).textContent='—');
-    document.getElementById('p-badge').textContent='0 hari';
+    tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">${icon('clipboard-list')}</div><div class="empty-text">Belum ada data scan untuk ${escHtml(label)}. Pilih bulan lain di atas.</div></div></td></tr>`;
+    ['ps-total','ps-hadir','ps-telat','ps-alpha'].forEach(id=>document.getElementById(id).textContent='-');
+    document.getElementById('p-badge').textContent='0 hari kerja';
     return;
   }
   const todayStr=new Date().toLocaleDateString('sv-SE');
@@ -218,32 +237,33 @@ export function renderPersonalTable(data) {
         hadir++;
         const batas=shift&&shift.batas_terlambat?shift.batas_terlambat+':00':null;
         if(batas&&row.scan_masuk>=batas) telat++;
-      } else if(row&&row.catatan) { /* keterangan — skip alpha */ }
+      } else if(row&&row.catatan) { /* keterangan - skip alpha */ }
       else { alpha++; }
     }
     const ist1Only=row&&row.scan_istirahat1&&!row.scan_istirahat2;
     const istIncomplete=(row&&row.has_ist_window)&&(ist1Only||(row&&!row.scan_istirahat1&&row.scan_istirahat2));
-    const ist1Cell=!row?`<span class="td-time empty">—</span>`
+    const ist1Cell=!row?`<span class="td-time empty">-</span>`
       :istIncomplete?`<span class="cell-ist-incomplete">${fmtTime(row.scan_istirahat1||row.scan_istirahat2)}</span>`
       :timeCell(row?row.scan_istirahat1:null,'ist',shift);
-    const ist2Cell=!row||istIncomplete?`<span class="td-time empty">—</span>`:timeCell(row?row.scan_istirahat2:null,'ist',shift);
+    const ist2Cell=!row||istIncomplete?`<span class="td-time empty">-</span>`:timeCell(row?row.scan_istirahat2:null,'ist',shift);
     const durasi=row&&row.durasi_istirahat!=null
       ?`<span class="td-durasi${row.durasi_istirahat===0?' zero':''}">${row.durasi_istirahat}</span>`
-      :`<span class="td-durasi zero">—</span>`;
+      :`<span class="td-durasi zero">-</span>`;
     let statusHtml;
     if(isWeekend) statusHtml=`<span class="td-status status-libur">Libur</span>`;
     else if(isHoliday) statusHtml=`<span class="td-status status-libur" title="${escHtml(holiday.nama)}">${icon('calendar')} ${escHtml(holiday.nama)}</span>`;
-    else if(isFuture) statusHtml=`<span class="td-status status-future">—</span>`;
+    else if(isFuture) statusHtml=`<span class="td-status status-future">-</span>`;
     else {
       const s=deriveStatus(row,shift,{isToday});
-      statusHtml=`<span class="td-status status-${s.key}" title="${escHtml(s.text)}">${icon(STATUS_ICONS[s.key])} ${escHtml(s.text)}</span>`;
+      const tone=s.key==='override'&&row.override.tipe==='pulang_awal'?'pulang-awal':s.key;
+      statusHtml=`<span class="td-status status-${tone}" title="${escHtml(s.text)}">${icon(STATUS_ICONS[tone])} ${escHtml(s.text)}</span>`;
     }
     const _injRowPin=row?String(row.pin):(state.selectedEmployee?String(state.selectedEmployee.pin):null);
     const _injRowNama=row?(row.nama||''):(state.selectedEmployee?(state.selectedEmployee.nama||''):'');
     const adminBtns=(!isWeekend&&!isHoliday&&!isFuture&&state.authUser?.role==='admin'&&_injRowPin)
       ?`<span class="row-actions">
-           <button class="btn btn-ghost btn-xs" onclick="openInjectModal('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">Koreksi</button>
-           <button class="btn btn-ghost btn-xs" onclick="openRowHistory('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">Riwayat</button>
+           <button class="btn-icon" title="Koreksi" aria-label="Koreksi absensi ${dateStr}" onclick="openInjectModal('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">${icon('pencil')}</button>
+           <button class="btn-icon" title="Riwayat" aria-label="Riwayat absensi ${dateStr}" onclick="openRowHistory('${escHtml(_injRowPin)}','${dateStr}','${escHtml(_injRowNama)}')">${icon('history')}</button>
          </span>`:'';
     const todayAttr=dateStr===todayStr?' data-today="1"':'';
     const hasScan=!!(row&&(row.scan_masuk||row.scan_istirahat1||row.scan_istirahat2||row.scan_pulang));
@@ -258,7 +278,7 @@ export function renderPersonalTable(data) {
     </tr>`);
   }
   tbody.innerHTML=rows.join('');
-  document.getElementById('p-badge').textContent=`${daysInMonth} hari`;
+  document.getElementById('p-badge').textContent=`${totalKerja} hari kerja`;
   document.getElementById('ps-total').textContent=totalKerja;
   document.getElementById('ps-hadir').textContent=hadir;
   document.getElementById('ps-telat').textContent=telat;
