@@ -52,11 +52,15 @@ export function applyAuthUI() {
 export async function loadLoginUsers() {
   try {
     const res  = await fetch('/api/auth/users');
-    const json = await res.json();
     const sel  = document.getElementById('login-username');
+    if (!res.ok) {
+      sel.innerHTML = `<option value="" disabled selected>Gagal memuat daftar, muat ulang halaman</option>`;
+      return;
+    }
+    const json = await res.json();
     sel.innerHTML = `<option value="">Pilih pengguna</option>` +
       (json.data || []).map(u =>
-        `<option value="${escHtml(u.username)}">${escHtml(u.name)} (${escHtml(u.username)})</option>`
+        `<option value="${escHtml(u.kode)}">${escHtml(u.name)}</option>`
       ).join('');
   } catch (e) {}
 }
@@ -75,6 +79,10 @@ export async function doLogin() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password })
     });
+    if (res.status === 429) {
+      errEl.textContent = 'Terlalu banyak percobaan. Coba lagi sebentar lagi.';
+      errEl.classList.add('show'); return;
+    }
     const json = await res.json();
     if (!json.success) {
       errEl.textContent = json.message || 'Login gagal.';

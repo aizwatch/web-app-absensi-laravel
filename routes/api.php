@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Route;
 
 // ── Auth ──
 Route::prefix('auth')->group(function () {
-    Route::get('users',            [AuthController::class, 'listUsers']);
-    Route::post('login',           [AuthController::class, 'login']);
+    Route::get('users',            [AuthController::class, 'listUsers'])->middleware('throttle:login-users');
+    Route::post('login',           [AuthController::class, 'login'])->middleware('throttle:login');
     Route::middleware(AuthMiddleware::class)->group(function () {
         Route::get('me',                [AuthController::class, 'me']);
         Route::post('logout',           [AuthController::class, 'logout']);

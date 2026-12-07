@@ -12,7 +12,7 @@ class AuthController extends Controller
 {
     /**
      * GET /api/auth/users
-     * Daftar pengguna untuk dropdown login:
+     * Daftar pengguna untuk dropdown login (kode = pengenal aman, tanpa PIN):
      * - Semua pegawai aktif (username = pegawai_pin)
      * - Standalone admin dari tabel users (misal 'admin')
      */
@@ -27,9 +27,9 @@ class AuthController extends Controller
             ->orderBy('name')
             ->get(['username', 'name']);
 
-        $data = $pegawai->map(fn($p) => ['username' => $p->username, 'name' => $p->name])
-            ->merge($admins->map(fn($u) => ['username' => $u->username, 'name' => $u->name]))
-            ->unique('username')
+        $data = $pegawai->map(fn($p) => ['kode' => $this->kodeUsername((string) $p->username), 'name' => $p->name])
+            ->merge($admins->map(fn($u) => ['kode' => $this->kodeUsername((string) $u->username), 'name' => $u->name]))
+            ->unique('kode')
             ->values();
 
         return response()->json(['success' => true, 'data' => $data]);
@@ -39,6 +39,14 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $username = trim($request->input('username', ''));
+
+        if (preg_match('/^[a-f0-9]{16}$/', $username)) {
+            $real = DB::table('pegawai')->where('pegawai_status', 1)->pluck('pegawai_pin')
+                ->merge(User::pluck('username'))
+                ->first(fn($u) => $this->kodeUsername((string) $u) === $username);
+            if ($real !== null) $username = (string) $real;
+        }
+
         $password = $request->input('password', '');
 
         if (! $username) {
@@ -176,6 +184,11 @@ class AuthController extends Controller
     }
 
     // ── helpers ──
+
+    private function kodeUsername(string $username): string
+    {
+        return substr(hash_hmac('sha256', $username, (string) config('app.key')), 0, 16);
+    }
 
     private function pegawaiPayload(object $pegawai, string $token): array
     {
