@@ -986,6 +986,7 @@
   .face-gps.show { display: block; }
   .face-actions { display: flex; gap: 8px; }
   .face-actions .btn-primary { flex: 1; }
+  .face-actions .btn { min-height: 48px; font-size: 15px; }
   .face-note { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
 
   @media (max-height: 560px) {
