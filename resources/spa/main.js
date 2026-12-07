@@ -74,9 +74,15 @@ const _mnavTabMap = {
 function mobileNavSwitch(tabId, navItemId) {
   const desktopBtn = document.getElementById(_mnavTabMap[tabId]);
   switchTab(tabId, desktopBtn || null);
-  document.querySelectorAll('.mobile-nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.mobile-nav-item').forEach(el => {
+    el.classList.remove('active');
+    el.removeAttribute('aria-current');
+  });
   const item = document.getElementById(navItemId);
-  if (item) item.classList.add('active');
+  if (item) {
+    item.classList.add('active');
+    item.setAttribute('aria-current', 'page');
+  }
 }
 
 // ── GUARD: unsaved admin settings changes ──
@@ -255,6 +261,89 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.modal-overlay.open, .dash-modal-overlay.open')].pop();
   open?.querySelector('.modal-close, .dash-close-btn')?.click();
+});
+
+// Fokus pindah ke isi modal saat dibuka, kembali ke pemicu saat ditutup.
+const _modalTrigger = new WeakMap();
+
+function _focusFirst(overlay) {
+  const field = [...overlay.querySelectorAll('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])')].find(el => el.offsetParent !== null);
+  const close = [...overlay.querySelectorAll('.modal-close')].find(el => el.offsetParent !== null);
+  let target = field || close;
+  if (!target) {
+    target = overlay.querySelector('.modal-box');
+    if (target) target.tabIndex = -1;
+  }
+  target?.focus({ preventScroll: true });
+}
+
+function _openOverlay(el) {
+  if (_modalTrigger.has(el)) return;
+  _modalTrigger.set(el, document.activeElement);
+  _focusFirst(el);
+}
+
+function _closeOverlay(el) {
+  const trigger = _modalTrigger.get(el);
+  _modalTrigger.delete(el);
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+// WebKit tetap memasukkan keturunan visibility:hidden ke pohon aksesibilitas.
+function _syncAriaHidden(el) {
+  const closed = el.classList.contains('modal-overlay') ? !el.classList.contains('open') : el.classList.contains('hidden');
+  el.setAttribute('aria-hidden', closed ? 'true' : 'false');
+}
+
+document.querySelectorAll('.modal-overlay, .picker-overlay').forEach(_syncAriaHidden);
+
+new MutationObserver((records) => {
+  for (const rec of records) {
+    if (rec.type === 'childList') {
+      rec.addedNodes.forEach(node => {
+        if (node.nodeType !== 1) return;
+        const list = node.matches('.modal-overlay, .picker-overlay') ? [node] : [...node.querySelectorAll('.modal-overlay, .picker-overlay')];
+        list.forEach(el => {
+          _syncAriaHidden(el);
+          if (el.classList.contains('modal-overlay') && el.classList.contains('open')) _openOverlay(el);
+        });
+      });
+      continue;
+    }
+    const el = rec.target;
+    if (!el.matches('.modal-overlay, .picker-overlay')) continue;
+    _syncAriaHidden(el);
+    if (!el.classList.contains('modal-overlay')) continue;
+    const wasOpen = rec.oldValue?.split(/\s+/).includes('open');
+    const isOpen = el.classList.contains('open');
+    if (isOpen && !wasOpen) _openOverlay(el);
+    else if (!isOpen && wasOpen) _closeOverlay(el);
+  }
+}).observe(document.body, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ['class'],
+  attributeOldValue: true,
+});
+
+// Tab tetap berputar di dalam modal yang terbuka.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const overlay = [...document.querySelectorAll('.modal-overlay.open')].pop();
+  if (!overlay) return;
+  const items = [...overlay.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
 });
 
 // ── BOOT AUTH ──

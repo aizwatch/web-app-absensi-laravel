@@ -1,4 +1,4 @@
-// Shared mutable state — semua modul import object ini
+// Shared mutable state: semua modul import object ini
 // Object property bisa dimutasi dari modul manapun (no ES module binding issue)
 export const state = {
   // Auth

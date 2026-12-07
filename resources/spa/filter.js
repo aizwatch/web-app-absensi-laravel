@@ -45,10 +45,10 @@ export function renderBermasalah(data) {
     const total = row.scan_tunggal.length + row.ist_tunggal.length;
     return `
       <tr class="bm-row" onclick="toggleBermasalahDetail(${i})" style="cursor:pointer">
-        <td>${escHtml(row.nama || '—')}</td>
-        <td style="font-size:12px;color:var(--text-muted)">${escHtml(row.shift_nama || '—')}</td>
-        <td style="text-align:center">${row.scan_tunggal.length ? `<span class="badge-warn">${row.scan_tunggal.length}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
-        <td style="text-align:center">${row.ist_tunggal.length ? `<span class="badge-warn">${row.ist_tunggal.length}</span>` : '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td>${escHtml(row.nama || '-')}</td>
+        <td style="font-size:12px;color:var(--text-muted)">${escHtml(row.shift_nama || '-')}</td>
+        <td style="text-align:center">${row.scan_tunggal.length ? `<span class="badge-warn">${row.scan_tunggal.length}</span>` : '<span style="color:var(--text-muted)">-</span>'}</td>
+        <td style="text-align:center">${row.ist_tunggal.length ? `<span class="badge-warn">${row.ist_tunggal.length}</span>` : '<span style="color:var(--text-muted)">-</span>'}</td>
         <td style="text-align:center"><strong>${total}</strong></td>
         <td style="text-align:center;font-size:11px;color:var(--accent)" id="bm-arrow-${i}">▼</td>
       </tr>
@@ -60,7 +60,7 @@ export function renderBermasalah(data) {
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
                 ${row.scan_tunggal.map(d => {
                   const label = d.jenis === 'pulang_only' ? 'lupa masuk' : d.jenis === 'ist_only' ? 'lupa istirahat' : d.jenis === 'missing_pulang' ? 'lupa pulang' : 'lupa ist. & pulang';
-                  return `<span class="chip-warn">${formatTanggal(d.tanggal)} <span style="color:var(--text-muted);font-size:11px">${d.jam} — ${label}</span></span>`;
+                  return `<span class="chip-warn">${formatTanggal(d.tanggal)} <span style="color:var(--text-muted);font-size:11px">${d.jam}: ${label}</span></span>`;
                 }).join('')}
               </div>` : ''}
             ${row.ist_tunggal.length ? `
@@ -127,12 +127,12 @@ export function renderFilterTable(data) {
     const shift=getShiftForPin(row.pin);
     const durasi=row.durasi_istirahat!=null
       ?`<span class="td-durasi${row.durasi_istirahat===0?' zero':''}">${row.durasi_istirahat}</span>`
-      :`<span class="td-durasi zero">—</span>`;
+      :`<span class="td-durasi zero">-</span>`;
     const ist1Only=row.scan_istirahat1&&!row.scan_istirahat2;
     const ist2Only=!row.scan_istirahat1&&row.scan_istirahat2;
     const istInc=ist1Only||ist2Only;
     const ist1Cell=istInc?`<span class="cell-ist-incomplete">${row.scan_istirahat1||row.scan_istirahat2}</span>`:timeCell(row.scan_istirahat1,'ist',shift);
-    const ist2Cell=istInc?`<span class="td-time empty">—</span>`:timeCell(row.scan_istirahat2,'ist',shift);
+    const ist2Cell=istInc?`<span class="td-time empty">-</span>`:timeCell(row.scan_istirahat2,'ist',shift);
     const adminBtnsF=state.authUser?.role==='admin'
       ?`<span style="display:inline-flex;gap:3px;margin-left:4px">
            <button class="btn-icon" style="font-size:11px;padding:1px 4px" onclick="openInjectModal('${escHtml(String(row.pin))}','${escHtml(row.tanggal)}','${escHtml(row.nama||'')}')">${icon('settings')}</button>
@@ -141,7 +141,7 @@ export function renderFilterTable(data) {
     return `<tr>
       <td style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted)">${escHtml(String(row.pin))}</td>
       <td class="td-tanggal">${formatTanggal(row.tanggal)}</td>
-      <td><div class="td-name">${escHtml(row.nama||'—')}${adminBtnsF}</div></td>
+      <td><div class="td-name">${escHtml(row.nama||'-')}${adminBtnsF}</div></td>
       <td>${timeCell(row.scan_masuk,'masuk',shift)}</td>
       <td>${ist1Cell}</td><td>${ist2Cell}</td>
       <td>${timeCell(row.scan_pulang,'pulang',shift)}</td>

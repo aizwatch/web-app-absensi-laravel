@@ -54,7 +54,7 @@ export async function loadLoginUsers() {
     const res  = await fetch('/api/auth/users');
     const json = await res.json();
     const sel  = document.getElementById('login-username');
-    sel.innerHTML = `<option value="">— Pilih pengguna —</option>` +
+    sel.innerHTML = `<option value="">Pilih pengguna</option>` +
       (json.data || []).map(u =>
         `<option value="${escHtml(u.username)}">${escHtml(u.name)} (${escHtml(u.username)})</option>`
       ).join('');

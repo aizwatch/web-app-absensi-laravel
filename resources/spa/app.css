@@ -77,7 +77,8 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+      transition-property: color, background-color, border-color, opacity, box-shadow !important;
+      transition-duration: 100ms !important; scroll-behavior: auto !important;
     }
     .spinner { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; }
   }
@@ -244,7 +245,7 @@
     font-size: 28px; font-weight: 600;
     color: var(--text); line-height: 1;
   }
-  .stat-value.accent { color: var(--accent); }
+  .stat-value.accent { color: var(--accent2); }
 
   /* FILTER BAR */
   .filter-bar {
@@ -320,6 +321,7 @@
     font-family: var(--font-mono); font-size: 13px;
     color: var(--text-muted); letter-spacing: 0.5px;
   }
+  h2.table-title { margin: 0; font-weight: 400; }
 
   .total-badge {
     font-family: var(--font-mono); font-size: 12px;
@@ -569,9 +571,10 @@
     backdrop-filter: blur(4px);
     display: flex; align-items: center; justify-content: center;
     opacity: 0; pointer-events: none;
-    transition: opacity 0.2s;
+    visibility: hidden;
+    transition: opacity 0.2s, visibility 0s 0.2s;
   }
-  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal-overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity 0.2s, visibility 0s 0s; }
 
   .modal-box {
     background: var(--glass-bg);
@@ -847,9 +850,10 @@
     align-items: center; justify-content: flex-start;
     padding: 40px 24px 60px;
     overflow-y: auto;
-    transition: opacity 0.3s;
+    visibility: visible;
+    transition: opacity 0.3s, visibility 0s 0s;
   }
-  .picker-overlay.hidden { opacity: 0; pointer-events: none; }
+  .picker-overlay.hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
 
   .picker-title {
     font-family: var(--font-heading); font-size: 24px; font-weight: 600;
@@ -1120,7 +1124,7 @@
     .month-nav { gap: 4px; }
     .month-nav button { padding: 2px 6px; font-size: 12px; width: 44px; height: 44px; }
     .month-nav .month-today { width: auto; padding: 0 10px; font-size: 12px; }
-    .month-label { font-size: 11px; min-width: 100px; }
+    .month-label { font-size: 12px; min-width: 100px; }
     #picker-dropdown { position: fixed !important; top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; max-height: 60vh !important; border-radius: 16px 16px 0 0 !important; min-width: unset !important; padding-bottom: 70px !important; }
 
     .stats-bar {
@@ -1200,7 +1204,7 @@
       border: none;
       color: var(--text-muted);
       font-family: var(--font-sans);
-      font-size: 10px;
+      font-size: 12px;
       cursor: pointer;
       transition: var(--transition-smooth);
       padding: 8px 20px;
@@ -1209,7 +1213,7 @@
     }
 
     .mobile-nav-item.active {
-      color: var(--accent);
+      color: var(--accent2);
       background: var(--accent-glow);
     }
 
@@ -1261,7 +1265,7 @@
   background: #0C0A09; color: #FAFAF9;
   display: flex; flex-direction: column;
   height: 100vh; overflow: hidden;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* header */
@@ -1392,13 +1396,13 @@
 .dash-select, .dash-input {
   background: #0C0A09; border: 1px solid #44403C; border-radius: 8px;
   color: #FAFAF9; padding: 8px 12px; font-size: 13px; outline: none;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font-sans);
 }
 .dash-select:focus, .dash-input:focus { border-color: #34D399; }
 .dash-btn-primary {
-  background: linear-gradient(135deg, #059669, #34D399); color: #fff; border: none; border-radius: 8px;
+  background: #047857; color: #fff; border: none; border-radius: 8px;
   padding: 8px 18px; font-size: 13px; font-weight: 600; cursor: pointer;
-  font-family: 'Inter', sans-serif; transition: all .2s;
+  font-family: var(--font-sans); transition: all .2s;
 }
 .dash-btn-primary:hover { filter: brightness(1.1); }
 

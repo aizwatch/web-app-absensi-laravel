@@ -5,7 +5,7 @@ import { escHtml, isSetengahHari } from './utils.js';
 // Jam penuh diberikan 10 menit lebih awal (menit :50), setengah jam di menit :25.
 // Contoh (jam pulang 17:00):
 //   17:24→0 · 17:25→0.5j · 17:49→0.5j · 17:50→1j · 18:24→1j · 18:25→1.5j · 18:49→1.5j · 18:50→2j
-// Butuh scan masuk — pulang tanpa masuk tidak dihitung OT.
+// Butuh scan masuk: pulang tanpa masuk tidak dihitung OT.
 export function hitungOtJam(row, jamPulangShift) {
   if (!row || !row.scan_masuk || !row.scan_pulang || !jamPulangShift) return 0;
   const toMin = hhmm => { const [h,m]=hhmm.slice(0,5).split(':').map(Number); return h*60+m; };
@@ -37,7 +37,7 @@ export function openLaporanModal() {
   const pins={};
   state.lastFilterData.forEach(r=>{pins[String(r.pin)]=r.nama;});
   const sel=document.getElementById('lap-pin');
-  sel.innerHTML='<option value="">— Semua Karyawan —</option>'+
+  sel.innerHTML='<option value="">Semua Karyawan</option>'+
     Object.entries(pins).sort((a,b)=>a[1].localeCompare(b[1])).map(([pin,nama])=>
       `<option value="${escHtml(pin)}">${escHtml(nama)} (${escHtml(pin)})</option>`
     ).join('');
@@ -119,8 +119,8 @@ export function printLaporanPdf(data, bulan, filterPin) {
     else{statusCell=`<span class="s-hadir">Hadir</span>`;}
     const masukStyle=veryLate?'color:#c53030;font-weight:700':terlambat?'color:#b7791f;font-weight:700':(r.scan_masuk?'color:#276749;font-weight:700':'');
     const pulangStyle=pulangCepat?'color:#2b6cb0':(r.scan_pulang?'color:#276749':'');
-    const ist1=r.scan_istirahat1&&!r.scan_istirahat2?`<span style="color:#e67e22">${t(r.scan_istirahat1)}</span>`:(t(r.scan_istirahat1)||'—');
-    let durasiHtml='—';
+    const ist1=r.scan_istirahat1&&!r.scan_istirahat2?`<span style="color:#e67e22">${t(r.scan_istirahat1)}</span>`:(t(r.scan_istirahat1)||'-');
+    let durasiHtml='-';
     if(shiftHasIst&&isHadirRow){
       if(onlySingleIst){durasiHtml=`<span style="font-size:7.5px;color:#ad1457;font-weight:700">½ hr</span>`;}
       else if(r.durasi_istirahat!=null){
@@ -130,13 +130,13 @@ export function printLaporanPdf(data, bulan, filterPin) {
       }
     }
     const otJam = showOtCol ? hitungOtJam(r, jamPulangOt(shift)) : 0;
-    const otHtml = otJam > 0 ? `<span style="color:#6b21a8;font-weight:700">${fmtOt(otJam)}j</span>` : '—';
+    const otHtml = otJam > 0 ? `<span style="color:#6b21a8;font-weight:700">${fmtOt(otJam)}j</span>` : '-';
     return `<tr style="background:${rowBg}">
       <td>${tglFmt} <span style="font-size:7.5px;color:#888">${dayName}</span></td>
-      <td style="text-align:center;${masukStyle}">${t(r.scan_masuk)||'—'}</td>
+      <td style="text-align:center;${masukStyle}">${t(r.scan_masuk)||'-'}</td>
       <td style="text-align:center">${ist1}</td>
-      <td style="text-align:center">${t(r.scan_istirahat2)||'—'}</td>
-      <td style="text-align:center;${pulangStyle}">${t(r.scan_pulang)||'—'}</td>
+      <td style="text-align:center">${t(r.scan_istirahat2)||'-'}</td>
+      <td style="text-align:center;${pulangStyle}">${t(r.scan_pulang)||'-'}</td>
       <td style="text-align:center">${durasiHtml}</td>
       <td>${statusCell}</td>
       ${showOtCol?`<td style="text-align:center">${otHtml}</td>`:''}
@@ -193,7 +193,7 @@ export function printLaporanPdf(data, bulan, filterPin) {
     const shiftNoOt=!!(shift&&shift.no_ot);
     const totalOtJam=shiftNoOt?0:workDays.reduce((sum,r)=>sum+hitungOtJam(r,jamPulangOt(shift)),0);
     return `<div class="emp-card">
-      <div class="emp-title">PT. LONG TIME — Laporan Absensi ${escHtml(bulanLabel)}</div>
+      <div class="emp-title">PT. LONG TIME: Laporan Absensi ${escHtml(bulanLabel)}</div>
       <div class="emp-header"><span class="emp-name">${escHtml(p.nama)}</span><span class="emp-pin">PIN: ${escHtml(p.pin)}</span><span class="emp-shift">${shift?escHtml(shift.nama||''):''}</span></div>
       <table class="rec-table"><thead><tr>
         <th style="width:44px">Tgl</th><th style="width:38px;text-align:center">Masuk</th>

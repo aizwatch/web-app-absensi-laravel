@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LT Absensi">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/build/spa/app.css?v=40">
+<link rel="stylesheet" href="/build/spa/app.css?v=41">
 <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -55,7 +55,7 @@
     <div class="form-group">
       <label>Pengguna</label>
       <select id="login-username" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px;color:var(--text);outline:none;box-sizing:border-box">
-        <option value="">— Memuat daftar pengguna… —</option>
+        <option value="">Memuat daftar pengguna…</option>
       </select>
     </div>
     <div class="form-group">
@@ -72,7 +72,7 @@
 <div class="fullscreen-overlay" id="overlay-force-pw">
   <div class="auth-box">
     <div class="auth-title"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M208,76H180V56A52,52,0,0,0,76,56V76H48A20,20,0,0,0,28,96V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V96A20,20,0,0,0,208,76ZM100,56a28,28,0,0,1,56,0V76H100ZM204,204H52V100H204Zm-60-52a16,16,0,1,1-16-16A16,16,0,0,1,144,152Z"/></svg> Buat Password Baru</div>
-    <div class="auth-sub">Login pertama — wajib atur password (min. 6 karakter).</div>
+    <div class="auth-sub">Login pertama: wajib atur password (min. 6 karakter).</div>
     <div class="form-group">
       <label>Password Baru</label>
       <div class="pin-input-wrap">
@@ -125,15 +125,15 @@
 <main>
   <div class="container">
 
-        <div class="tabs" style="justify-content:space-between">
+        <div class="tabs" role="tablist" aria-label="Tampilan" style="justify-content:space-between">
       <div style="display:flex;gap:4px">
-        <button class="tab-btn active" id="tab-btn-personal" onclick="switchTab('tab-personal', this)"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"/></svg> Absensi Saya</button>
-        <button class="tab-btn" id="tab-btn-live" onclick="switchTab('tab-live', this)"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M219.71,117.38a12,12,0,0,0-7.25-8.52L161.28,88.39l10.59-70.61a12,12,0,0,0-20.64-10l-112,120a12,12,0,0,0,4.31,19.33l51.18,20.47L84.13,238.22a12,12,0,0,0,20.64,10l112-120A12,12,0,0,0,219.71,117.38ZM113.6,203.55l6.27-41.77a12,12,0,0,0-7.41-12.92L68.74,131.37,142.4,52.45l-6.27,41.77a12,12,0,0,0,7.41,12.92l43.72,17.49Z"/></svg> Live Hari Ini</button>
+        <button class="tab-btn active" id="tab-btn-personal" role="tab" aria-selected="true" aria-controls="tab-personal" onclick="switchTab('tab-personal', this)"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"/></svg> Absensi Saya</button>
+        <button class="tab-btn" id="tab-btn-live" role="tab" aria-selected="false" aria-controls="tab-live" onclick="switchTab('tab-live', this)"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M219.71,117.38a12,12,0,0,0-7.25-8.52L161.28,88.39l10.59-70.61a12,12,0,0,0-20.64-10l-112,120a12,12,0,0,0,4.31,19.33l51.18,20.47L84.13,238.22a12,12,0,0,0,20.64,10l112-120A12,12,0,0,0,219.71,117.38ZM113.6,203.55l6.27-41.77a12,12,0,0,0-7.41-12.92L68.74,131.37,142.4,52.45l-6.27,41.77a12,12,0,0,0,7.41,12.92l43.72,17.49Z"/></svg> Live Hari Ini</button>
       </div>
-      <button class="tab-btn" id="tab-btn-mandiri" onclick="switchTab('tab-mandiri', this);initAbsensiMandiri()" style="margin-left:auto;position:relative"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M172,164a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,164Zm-12-52H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24Zm60-64V216a20,20,0,0,1-20,20H56a20,20,0,0,1-20-20V48A20,20,0,0,1,56,28H90.53a51.88,51.88,0,0,1,74.94,0H200A20,20,0,0,1,220,48ZM100.29,60h55.42a28,28,0,0,0-55.42,0ZM196,52H178.59A52.13,52.13,0,0,1,180,64v8a12,12,0,0,1-12,12H88A12,12,0,0,1,76,72V64a52.13,52.13,0,0,1,1.41-12H60V212H196Z"/></svg> Absensi Mandiri<span id="am-pending-badge" style="display:none;position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:9px;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bg, #fff);box-sizing:border-box">0</span></button>
+      <button class="tab-btn" id="tab-btn-mandiri" role="tab" aria-selected="false" aria-controls="tab-mandiri" onclick="switchTab('tab-mandiri', this);initAbsensiMandiri()" style="margin-left:auto;position:relative"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M172,164a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,164Zm-12-52H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24Zm60-64V216a20,20,0,0,1-20,20H56a20,20,0,0,1-20-20V48A20,20,0,0,1,56,28H90.53a51.88,51.88,0,0,1,74.94,0H200A20,20,0,0,1,220,48ZM100.29,60h55.42a28,28,0,0,0-55.42,0ZM196,52H178.59A52.13,52.13,0,0,1,180,64v8a12,12,0,0,1-12,12H88A12,12,0,0,1,76,72V64a52.13,52.13,0,0,1,1.41-12H60V212H196Z"/></svg> Absensi Mandiri<span id="am-pending-badge" style="display:none;position:absolute;top:-6px;right:-6px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:9px;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bg, #fff);box-sizing:border-box">0</span></button>
     </div>
 
-        <div id="tab-personal" class="tab-content active">
+        <div id="tab-personal" class="tab-content active" role="tabpanel" aria-labelledby="tab-btn-personal">
 
       <div class="personal-toolbar">
         <div class="month-nav">
@@ -184,21 +184,21 @@
 
             <div class="table-wrap" style="position:relative" id="personal-wrap">
         <div class="table-header">
-          <span class="table-title">Rekap absensi <span id="p-table-month"></span></span>
+          <h2 class="table-title" id="p-table-title">Rekap absensi <span id="p-table-month"></span></h2>
           <span class="total-badge" id="p-badge">0 hari</span>
         </div>
         <div class="table-scroll">
-          <table>
+          <table id="personal-table" aria-labelledby="p-table-title">
             <thead>
               <tr>
-                <th style="width:120px"><span class="th-full">Tanggal</span><span class="th-short">Tgl</span></th>
-                <th style="width:80px" class="th-hari">Hari</th>
-                <th><span class="th-full">Scan Masuk</span><span class="th-short">M</span></th>
-                <th><span class="th-full">Scan Istirahat 1</span><span class="th-short">IM</span></th>
-                <th><span class="th-full">Scan Istirahat 2</span><span class="th-short">IS</span></th>
-                <th><span class="th-full">Scan Pulang</span><span class="th-short">P</span></th>
-                <th><span class="th-full">Durasi Istirahat</span><span class="th-short">Ist</span></th>
-                <th class="th-status">Status</th>
+                <th scope="col" style="width:120px"><span class="th-full">Tanggal</span><span class="th-short">Tgl</span></th>
+                <th scope="col" style="width:80px" class="th-hari">Hari</th>
+                <th scope="col"><span class="th-full">Scan Masuk</span><span class="th-short">M</span></th>
+                <th scope="col"><span class="th-full">Scan Istirahat 1</span><span class="th-short">IM</span></th>
+                <th scope="col"><span class="th-full">Scan Istirahat 2</span><span class="th-short">IS</span></th>
+                <th scope="col"><span class="th-full">Scan Pulang</span><span class="th-short">P</span></th>
+                <th scope="col"><span class="th-full">Durasi Istirahat</span><span class="th-short">Ist</span></th>
+                <th scope="col" class="th-status">Status</th>
               </tr>
             </thead>
             <tbody id="personal-tbody">
@@ -209,7 +209,7 @@
       </div>
     </div>
 
-        <div id="tab-live" class="tab-content">
+        <div id="tab-live" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-live">
 
             <div class="stats-bar">
         <div class="stat-card">
@@ -230,7 +230,7 @@
         </div>
         <div class="stat-card">
           <div class="stat-label">Rata Istirahat</div>
-          <div class="stat-value" id="stat-avg-ist">—</div>
+          <div class="stat-value" id="stat-avg-ist">-</div>
         </div>
       </div>
 
@@ -255,7 +255,7 @@
 
             <div class="table-wrap" style="position:relative">
         <div class="table-header">
-          <span class="table-title">LOG ABSENSI — <span id="tanggal-hari-ini"></span></span>
+          <span class="table-title">LOG ABSENSI: <span id="tanggal-hari-ini"></span></span>
           <div style="display:flex;gap:12px;align-items:center">
             <input type="date" id="live-tanggal" style="display:none" onchange="setLiveTanggal(this.value)" aria-label="Pilih tanggal" />
             <span id="last-update">Belum ada update</span>
@@ -284,7 +284,7 @@
       </div>
     </div>
 
-        <div id="tab-mandiri" class="tab-content">
+        <div id="tab-mandiri" class="tab-content" role="tabpanel" aria-labelledby="tab-btn-mandiri">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:8px" id="mandiri-grid">
 
                 <div>
@@ -305,8 +305,8 @@
             <div class="form-group" style="display:none" id="am-shift-wrap">
               <label>Pilih Shift <span style="color:#e53e3e">*</span></label>
               <select id="am-shift-id" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text);outline:none;width:100%;box-sizing:border-box">
-                <option value="setengah_pagi_preset"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></svg> Setengah Hari (masuk pagi) — 08:00–11:00</option>
-                <option value="setengah_siang_preset"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M164,68a80.39,80.39,0,0,0-18.46,2.15,59.87,59.87,0,0,0-6-7.42l7.57-10.82a12,12,0,0,0-19.66-13.77L119.87,49A59.85,59.85,0,0,0,97.61,44l-2.3-13a12,12,0,0,0-23.63,4.17l2.3,13A60,60,0,0,0,54.77,60.47L43.91,52.86A12,12,0,0,0,30.14,72.52L41,80.11A59.45,59.45,0,0,0,36,102.36l-13,2.3a12,12,0,0,0,2.07,23.82,12.59,12.59,0,0,0,2.1-.18l13-2.3a59.29,59.29,0,0,0,3.44,7.25A56,56,0,0,0,84,228h80a80,80,0,0,0,0-160ZM96,68a36,36,0,0,1,26.45,11.61,80.37,80.37,0,0,0-32.06,36.75A56.5,56.5,0,0,0,84,116a55.84,55.84,0,0,0-20.33,3.83A36,36,0,0,1,96,68Zm68,136H84a32,32,0,0,1,0-64h.28c-.11,1.1-.2,2.2-.26,3.3a12,12,0,0,0,24,1.4,55.78,55.78,0,0,1,1.74-11l.15-.55A56.06,56.06,0,1,1,164,204Z"/></svg> Setengah Hari (masuk siang) — 10:50–17:00</option>
+                <option value="setengah_pagi_preset"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></svg> Setengah Hari (masuk pagi): 08:00–11:00</option>
+                <option value="setengah_siang_preset"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M164,68a80.39,80.39,0,0,0-18.46,2.15,59.87,59.87,0,0,0-6-7.42l7.57-10.82a12,12,0,0,0-19.66-13.77L119.87,49A59.85,59.85,0,0,0,97.61,44l-2.3-13a12,12,0,0,0-23.63,4.17l2.3,13A60,60,0,0,0,54.77,60.47L43.91,52.86A12,12,0,0,0,30.14,72.52L41,80.11A59.45,59.45,0,0,0,36,102.36l-13,2.3a12,12,0,0,0,2.07,23.82,12.59,12.59,0,0,0,2.1-.18l13-2.3a59.29,59.29,0,0,0,3.44,7.25A56,56,0,0,0,84,228h80a80,80,0,0,0,0-160ZM96,68a36,36,0,0,1,26.45,11.61,80.37,80.37,0,0,0-32.06,36.75A56.5,56.5,0,0,0,84,116a55.84,55.84,0,0,0-20.33,3.83A36,36,0,0,1,96,68Zm68,136H84a32,32,0,0,1,0-64h.28c-.11,1.1-.2,2.2-.26,3.3a12,12,0,0,0,24,1.4,55.78,55.78,0,0,1,1.74-11l.15-.55A56.06,56.06,0,1,1,164,204Z"/></svg> Setengah Hari (masuk siang): 10:50–17:00</option>
               </select>
             </div>
             <div class="form-group">
@@ -328,7 +328,7 @@
               <textarea id="am-catatan" rows="3" placeholder="Keterangan tambahan..." style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text);outline:none;width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-sans)"></textarea>
             </div>
             <div class="form-group" id="am-attachment-wrap">
-              <label>Foto / Dokumen <span id="am-attachment-req" style="color:#e53e3e">*</span> <span style="color:var(--text-muted);font-weight:400">(wajib kecuali tipe Lupa — maks. 5MB)</span></label>
+              <label>Foto / Dokumen <span id="am-attachment-req" style="color:#e53e3e">*</span> <span style="color:var(--text-muted);font-weight:400">(wajib kecuali tipe Lupa, maks. 5MB)</span></label>
               <input type="file" id="am-attachment" accept=".jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.pdf"
                 style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);width:100%;box-sizing:border-box;cursor:pointer"
                 onchange="previewAttachment()" />
@@ -357,7 +357,7 @@
       </div>
             <div id="am-admin-panel" style="display:none;margin-top:20px">
         <div class="admin-form-card">
-          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--warn);margin-bottom:12px"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M208,36H48A20,20,0,0,0,28,56v56c0,54.29,26.32,87.22,48.4,105.29,23.71,19.39,47.44,26,48.44,26.29a12.1,12.1,0,0,0,6.32,0c1-.28,24.73-6.9,48.44-26.29,22.08-18.07,48.4-51,48.4-105.29V56A20,20,0,0,0,208,36Zm-4,76c0,35.71-13.09,64.69-38.91,86.15A126.28,126.28,0,0,1,128,219.38a126.14,126.14,0,0,1-37.09-21.23C65.09,176.69,52,147.71,52,112V60H204ZM79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0Z"/></svg> Panel Admin — Persetujuan Absensi Mandiri</div>
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--warn);margin-bottom:12px"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M208,36H48A20,20,0,0,0,28,56v56c0,54.29,26.32,87.22,48.4,105.29,23.71,19.39,47.44,26,48.44,26.29a12.1,12.1,0,0,0,6.32,0c1-.28,24.73-6.9,48.44-26.29,22.08-18.07,48.4-51,48.4-105.29V56A20,20,0,0,0,208,36Zm-4,76c0,35.71-13.09,64.69-38.91,86.15A126.28,126.28,0,0,1,128,219.38a126.14,126.14,0,0,1-37.09-21.23C65.09,176.69,52,147.71,52,112V60H204ZM79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0Z"/></svg> Panel Admin: Persetujuan Absensi Mandiri</div>
           <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px">
             <div class="filter-group" style="margin:0">
               <label style="font-size:11px">Status</label>
@@ -434,7 +434,7 @@
           <div class="filter-group">
             <label for="adm-filter-pin">Karyawan (opsional)</label>
             <select id="adm-filter-pin" style="min-width:180px">
-              <option value="">— Semua —</option>
+              <option value="">Semua</option>
             </select>
           </div>
           <button class="btn btn-primary" onclick="adminLoadScans()">Tampilkan</button>
@@ -474,7 +474,7 @@
             <div class="filter-group"><label for="np-telp">Telp</label><input type="text" id="np-telp" placeholder="No. telepon" /></div>
             <div class="filter-group"><label for="np-dept">Departemen</label>
               <select id="np-dept">
-                <option value="">— Pilih —</option>
+                <option value="">Pilih</option>
               </select>
             </div>
           </div>
@@ -658,7 +658,7 @@
             <div class="filter-group">
               <label for="sync-device">Mesin</label>
               <select id="sync-device" style="min-width:200px">
-                <option value="">— Semua Mesin —</option>
+                <option value="">Semua Mesin</option>
               </select>
             </div>
             <div class="filter-group">
@@ -693,7 +693,7 @@
             <div class="filter-group">
               <label for="syncuser-pin">Karyawan</label>
               <select id="syncuser-pin" style="min-width:220px">
-                <option value="">— Semua Karyawan —</option>
+                <option value="">Semua Karyawan</option>
               </select>
             </div>
             <button class="btn btn-primary" id="syncuser-btn" onclick="runSyncUserInfo()"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"/></svg> Sync</button>
@@ -920,7 +920,7 @@
           <div class="form-group">
             <label for="resetpw-pin">Karyawan</label>
             <select id="resetpw-pin" style="width:100%">
-              <option value="">— Pilih Karyawan —</option>
+              <option value="">Pilih Karyawan</option>
             </select>
           </div>
           <div class="alert-err" id="resetpw-err" style="margin-bottom:12px"></div>
@@ -987,10 +987,10 @@
               </div>
             </div>
             <div class="acc-info">
-              <span>Nama</span><strong id="us-nama">—</strong>
-              <span>NIP</span><span id="us-username" class="mono">—</span>
-              <span>Role</span><span id="us-role">—</span>
-              <span>PIN Karyawan</span><span id="us-pin" class="mono">—</span>
+              <span>Nama</span><strong id="us-nama">-</strong>
+              <span>NIP</span><span id="us-username" class="mono">-</span>
+              <span>Role</span><span id="us-role">-</span>
+              <span>PIN Karyawan</span><span id="us-pin" class="mono">-</span>
             </div>
             <div id="us-idcard" class="acc-idcard" style="display:none">
               <div class="section-title">Preview ID Card</div>
@@ -1039,7 +1039,7 @@
 </div>
 
 <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Navigasi utama">
-  <button class="mobile-nav-item active" id="mnav-personal" onclick="mobileNavSwitch('tab-personal','mnav-personal')">
+  <button class="mobile-nav-item active" id="mnav-personal" aria-current="page" onclick="mobileNavSwitch('tab-personal','mnav-personal')">
     <span class="mobile-nav-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"/></svg></span>
     <span>Saya</span>
   </button>
@@ -1063,7 +1063,7 @@
     <div class="form-group">
       <label>Karyawan</label>
       <select id="lap-pin" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:14px;color:var(--text);outline:none;width:100%;box-sizing:border-box">
-        <option value="">— Semua Karyawan —</option>
+        <option value="">Semua Karyawan</option>
       </select>
     </div>
     <div class="hint" style="margin-bottom:12px">Sumber data: rekap Filter & Cari yang sedang aktif.</div>
@@ -1195,7 +1195,7 @@
       <div class="dash-header-right">
         <div class="dash-clock-wrap">
           <span id="dash-clock-time">--:--:--</span>
-          <span id="dash-clock-date">—</span>
+          <span id="dash-clock-date">-</span>
         </div>
         <button class="dash-close-btn" onclick="closeDashboardModal()" title="Tutup">✕</button>
       </div>
@@ -1210,23 +1210,23 @@
       <div class="dash-stats">
         <div class="dash-stat-card">
           <div class="dash-stat-label">Total Karyawan</div>
-          <div class="dash-stat-val" id="dash-stat-total">—</div>
+          <div class="dash-stat-val" id="dash-stat-total">-</div>
           <div class="dash-stat-sub">hari kerja hari ini</div>
         </div>
         <div class="dash-stat-card">
           <div class="dash-stat-label">Hadir</div>
-          <div class="dash-stat-val green" id="dash-stat-hadir">—</div>
-          <div class="dash-stat-sub" id="dash-stat-hadir-pct">—</div>
+          <div class="dash-stat-val green" id="dash-stat-hadir">-</div>
+          <div class="dash-stat-sub" id="dash-stat-hadir-pct">-</div>
         </div>
         <div class="dash-stat-card">
           <div class="dash-stat-label">Terlambat</div>
-          <div class="dash-stat-val orange" id="dash-stat-terlambat">—</div>
-          <div class="dash-stat-sub" id="dash-stat-terlambat-pct">—</div>
+          <div class="dash-stat-val orange" id="dash-stat-terlambat">-</div>
+          <div class="dash-stat-sub" id="dash-stat-terlambat-pct">-</div>
         </div>
         <div class="dash-stat-card">
           <div class="dash-stat-label">Tidak Hadir</div>
-          <div class="dash-stat-val red" id="dash-stat-alpha">—</div>
-          <div class="dash-stat-sub" id="dash-stat-alpha-pct">—</div>
+          <div class="dash-stat-val red" id="dash-stat-alpha">-</div>
+          <div class="dash-stat-sub" id="dash-stat-alpha-pct">-</div>
         </div>
       </div>
       <div class="dash-body">
@@ -1235,12 +1235,12 @@
           <div class="dash-chart-inner">
             <svg id="dash-donut-svg" width="150" height="150" viewBox="0 0 150 150"></svg>
             <div class="dash-legend">
-              <div class="dash-legend-item"><span class="dash-legend-dot green"></span><span id="dash-leg-hadir">Hadir — —</span></div>
-              <div class="dash-legend-item"><span class="dash-legend-dot orange"></span><span id="dash-leg-terlambat">Terlambat — —</span></div>
-              <div class="dash-legend-item"><span class="dash-legend-dot red"></span><span id="dash-leg-alpha">Alfa / Izin — —</span></div>
+              <div class="dash-legend-item"><span class="dash-legend-dot green"></span><span id="dash-leg-hadir">Hadir: -</span></div>
+              <div class="dash-legend-item"><span class="dash-legend-dot orange"></span><span id="dash-leg-terlambat">Terlambat: -</span></div>
+              <div class="dash-legend-item"><span class="dash-legend-dot red"></span><span id="dash-leg-alpha">Alfa / Izin: -</span></div>
             </div>
           </div>
-          <div class="dash-update">Update terakhir: <span id="dash-update-time">—</span></div>
+          <div class="dash-update">Update terakhir: <span id="dash-update-time">-</span></div>
         </div>
         <div class="dash-absent-wrap">
           <div class="dash-chart-title">TIDAK HADIR HARI INI</div>
@@ -1310,7 +1310,7 @@
   </div>
 </div>
 
-<script type="module" src="/build/spa/app.js?v=40"></script>
+<script type="module" src="/build/spa/app.js?v=41"></script>
 
 
 </body>

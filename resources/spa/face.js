@@ -1,4 +1,4 @@
-// ── ABSEN WAJAH (face scan + GPS) — pilot, whitelist di settings.face_scan.pins ──
+// ── ABSEN WAJAH (face scan + GPS), pilot, whitelist di settings.face_scan.pins ──
 // Library face-api (~1 MB) + model (~6.5 MB, /models/face) baru dimuat saat kamera dibuka.
 import { state } from './state.js';
 import { escHtml, showToast } from './utils.js';

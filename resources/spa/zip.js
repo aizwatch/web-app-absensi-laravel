@@ -1,5 +1,5 @@
-// Penulis ZIP minimal (tanpa kompresi / "store") — PNG/JPG sudah terkompresi, jadi tidak rugi.
-// ponytail: tanpa ZIP64, batas 4 GB / 65535 file — jauh di atas kebutuhan ID card.
+// Penulis ZIP minimal (tanpa kompresi / "store"): PNG/JPG sudah terkompresi, jadi tidak rugi.
+// ponytail: tanpa ZIP64, batas 4 GB / 65535 file, jauh di atas kebutuhan ID card.
 const CRC = new Uint32Array(256).map((_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1;
   return n;

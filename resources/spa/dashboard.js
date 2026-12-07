@@ -75,7 +75,7 @@ function _populateEmpDropdown(id) {
   const sel = document.getElementById(id);
   if (!sel) return;
   const cur = sel.value;
-  sel.innerHTML = '<option value="">— Semua Karyawan —</option>' +
+  sel.innerHTML = '<option value="">Semua Karyawan</option>' +
     (state.pegawaiList || []).sort((a, b) => a.nama.localeCompare(b.nama))
       .map(p => `<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)}</option>`).join('');
   if (cur) sel.value = cur;
@@ -164,9 +164,9 @@ function _renderHarian(records) {
   _set('dash-stat-hadir-pct',      pctHadir + '%');
   _set('dash-stat-terlambat-pct',  pctTelat + '%');
   _set('dash-stat-alpha-pct',      pctAlpha + '%');
-  _set('dash-leg-hadir',           `Hadir  ${hadirCount} — ${pctHadir}%`);
-  _set('dash-leg-terlambat',       `Terlambat  ${terlambatCount} — ${pctTelat}%`);
-  _set('dash-leg-alpha',           `Alfa / Izin  ${alphaCount} — ${pctAlpha}%`);
+  _set('dash-leg-hadir',           `Hadir  ${hadirCount}: ${pctHadir}%`);
+  _set('dash-leg-terlambat',       `Terlambat  ${terlambatCount}: ${pctTelat}%`);
+  _set('dash-leg-alpha',           `Alfa / Izin  ${alphaCount}: ${pctAlpha}%`);
   _set('dash-update-time',         new Date().toLocaleTimeString('id-ID'));
 
   _renderDonut(hadirCount, terlambatCount, alphaCount, total, pctHadir);
@@ -310,7 +310,7 @@ function _renderBulanan(data, yr, mo, filterPin) {
   tbody.innerHTML = list.map(emp => {
     const s = _calcMonth(emp.pin, emp.rows, yr, mo);
     const istColor = s.selisihIst == null ? '#64748b' : s.selisihIst > 0 ? '#ef4444' : s.selisihIst < 0 ? '#3b82f6' : '#10b981';
-    const istTxt   = s.selisihIst == null ? '—' : s.selisihIst === 0 ? 'tepat' : (s.selisihIst > 0 ? `+${s.selisihIst}m` : `${s.selisihIst}m`);
+    const istTxt   = s.selisihIst == null ? '-' : s.selisihIst === 0 ? 'tepat' : (s.selisihIst > 0 ? `+${s.selisihIst}m` : `${s.selisihIst}m`);
     return `<tr>
       <td>${escHtml(emp.nama)}</td>
       <td class="dash-tc">${s.workDays}</td>

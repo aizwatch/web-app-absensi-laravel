@@ -191,11 +191,11 @@ export function renderShiftsTable() {
   }
   tbody.innerHTML = state.appShifts.map((s, i) => {
     const hari = s.hari_kerja || [1,2,3,4,5,6];
-    const ist  = (s.ist_window_dari && s.ist_window_sampai) ? `${s.ist_window_dari}–${s.ist_window_sampai}` : '—';
+    const ist  = (s.ist_window_dari && s.ist_window_sampai) ? `${s.ist_window_dari}–${s.ist_window_sampai}` : '-';
     return `
     <tr id="shift-row-${i}">
       <td>${escHtml(s.nama)}</td>
-      <td>${s.jam_masuk}<div class="sub">telat ≥ ${s.batas_terlambat||'—'} · ½ hari ≥ ${s.batas_setengah_hari||'—'}</div></td>
+      <td>${s.jam_masuk}<div class="sub">telat ≥ ${s.batas_terlambat||'-'} · ½ hari ≥ ${s.batas_setengah_hari||'-'}</div></td>
       <td>${s.jam_pulang}${s.jam_pulang_resmi?`<div class="sub">resmi ${s.jam_pulang_resmi}</div>`:''}</td>
       <td>${ist}</td>
       <td>${escHtml(formatHariKerja(hari))}</td>
@@ -215,7 +215,7 @@ function fillShiftFormField(id, val) { document.getElementById(id).value = val ?
 export function openShiftForm(i) {
   editingShiftIdx = (i === undefined || i === null) ? null : i;
   const s = editingShiftIdx !== null ? state.appShifts[editingShiftIdx] : null;
-  document.getElementById('shift-form-title').textContent = s ? `Edit Shift — ${s.nama}` : 'Tambah Shift';
+  document.getElementById('shift-form-title').textContent = s ? `Edit Shift: ${s.nama}` : 'Tambah Shift';
   document.getElementById('shift-form-submit').textContent = s ? 'Terapkan' : 'Tambah';
   fillShiftFormField('ns-nama', s?.nama);
   fillShiftFormField('ns-masuk', s?.jam_masuk || '08:00');
@@ -281,7 +281,7 @@ function validateShiftForm() {
   if (istDari && istSampai && istSampai <= istDari) { errors.push('Istirahat Sampai harus lebih akhir dari Istirahat Dari.'); markShiftFieldInvalid('ns-ist-sampai'); }
   if (!hariChecked.length) errors.push('Pilih minimal satu Hari Kerja.');
 
-  const warn = (masuk && pulang && pulang < masuk) ? 'Batas Pulang lebih awal dari Jam Masuk — shift lintas tengah malam?' : '';
+  const warn = (masuk && pulang && pulang < masuk) ? 'Batas Pulang lebih awal dari Jam Masuk, shift lintas tengah malam?' : '';
   return { errors, warn };
 }
 
@@ -374,7 +374,7 @@ export function renderAssignTable(filter) {
   }
   tbody.innerHTML = list.map(p => {
     const assigned = state.empShifts[String(p.pin)] || '';
-    const opts = `<option value="">— Default —</option>` +
+    const opts = `<option value="">Default</option>` +
       state.appShifts.map(s =>
         `<option value="${escHtml(s.id)}" ${assigned===s.id?'selected':''}>${escHtml(s.nama)}</option>`
       ).join('');
@@ -409,7 +409,7 @@ export function renderHolidaysTable() {
     const label = d.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     return `<tr>
       <td style="font-family:var(--font-mono);font-size:12px">${h.tanggal}</td>
-      <td><div style="font-size:13px">${escHtml(h.nama||'—')}</div><div style="font-size:11px;color:var(--text-muted)">${label}</div></td>
+      <td><div style="font-size:13px">${escHtml(h.nama||'-')}</div><div style="font-size:11px;color:var(--text-muted)">${label}</div></td>
       <td><button class="btn-icon del" onclick="deleteHoliday('${escHtml(h.tanggal)}')" title="Hapus" aria-label="Hapus hari libur ${escHtml(h.nama||h.tanggal)}">${icon('trash-2')}</button></td>
     </tr>`;
   }).join('');
@@ -471,7 +471,7 @@ export function toggleOvAlasan() {
     const sel = document.getElementById('ov-shift-manual');
     sel.innerHTML = state.appShifts.map(s =>
       `<option value="${escHtml(s.id)}">${escHtml(s.nama)}</option>`
-    ).join('') || '<option value="">— Belum ada shift —</option>';
+    ).join('') || '<option value="">Belum ada shift</option>';
   }
   const hints = {
     lembur:'Inject scan pulang ke att_log (masuk opsional). Catatan: Lembur.',
@@ -492,7 +492,7 @@ export function populateOvShiftSelect() {
   const sel = document.getElementById('ov-shift-id');
   sel.innerHTML = state.appShifts.map(s =>
     `<option value="${escHtml(s.id)}">${escHtml(s.nama)}</option>`
-  ).join('') || '<option value="">— Belum ada shift —</option>';
+  ).join('') || '<option value="">Belum ada shift</option>';
 }
 
 export function populateOvKaryawanSelect() {}
@@ -689,7 +689,7 @@ export function renderOverridesTable() {
       <td style="font-size:12px;color:var(--text-muted)" title="${escHtml(berlakuLabel)}">${escHtml(berlakuLabel.length>20?berlakuLabel.slice(0,18)+'…':berlakuLabel)}</td>
       <td style="font-size:11px;color:var(--text-muted)">
         ${o.created_by?`<div style="font-weight:600;color:var(--text)">${escHtml(o.created_by)}</div>`:''}
-        ${o.created_at?`<div>${new Date(o.created_at).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div>`:'—'}
+        ${o.created_at?`<div>${new Date(o.created_at).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}</div>`:'-'}
       </td>
       <td><button class="btn-icon del" onclick="deleteOverride('${escHtml(o.id)}')" title="Hapus" aria-label="Hapus override ${escHtml(o.nama)}">${icon('trash-2')}</button></td>
     </tr>`;
@@ -717,7 +717,7 @@ export function renderDepartmentsCard() {
   const sel=document.getElementById('np-dept');
   if(sel){
     const cur=sel.value;
-    sel.innerHTML='<option value="">— Pilih —</option>'+state.departments.map(d=>`<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('');
+    sel.innerHTML='<option value="">Pilih</option>'+state.departments.map(d=>`<option value="${escHtml(d)}">${escHtml(d)}</option>`).join('');
     sel.value=cur;
   }
 }
@@ -735,7 +735,7 @@ export function addDepartment() {
 
 // Rename dicatat terpisah supaya saat disimpan backend ikut memperbarui pegawai_departemen karyawan.
 let editingDept = -1;
-let deptRenames = []; // [{from, to}] — from = nama yang tersimpan di server
+let deptRenames = []; // [{from, to}]: from = nama yang tersimpan di server
 
 export function editDepartment(idx) {
   editingDept = idx;

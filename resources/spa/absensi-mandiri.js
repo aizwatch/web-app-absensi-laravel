@@ -53,7 +53,7 @@ function parseCatatan(tipe, catatan) {
   if (!catatan) return {note:'', jam2:''};
   if (tipe==='ganti_shift') {
     const [rawId, ...rest] = catatan.split('||');
-    return {note: (PRESET_LABEL[rawId]||rawId) + (rest.length ? ' — '+rest.join('||') : ''), jam2:''};
+    return {note: (PRESET_LABEL[rawId]||rawId) + (rest.length ? ', '+rest.join('||') : ''), jam2:''};
   }
   if (tipe==='customer_visit'||tipe==='lupa') {
     const m = catatan.match(/\|\|jam2=(\d{2}:\d{2})/);
@@ -92,7 +92,7 @@ export function toggleAmFields() {
     : 'Jam <span style="color:#e53e3e">*</span>';
   if (noJam) { document.getElementById('am-jam').value=''; }
   if (!isCV) { document.getElementById('am-jam2').value=''; }
-  // shift options are static presets — no dynamic population needed
+  // shift options are static presets, no dynamic population needed
 }
 
 export function previewAttachment() {
@@ -324,10 +324,10 @@ export async function loadAdminRequests() {
       <tr>
         <td>${escHtml(r.nama||r.pegawai_pin)}</td>
         <td>${escHtml(r.tanggal)}</td>
-        <td style="text-align:center">${r.jam?escHtml(r.jam.slice(0,5)):'—'}</td>
+        <td style="text-align:center">${r.jam?escHtml(r.jam.slice(0,5)):'-'}</td>
         <td><span style="white-space:nowrap">${escHtml(r.tipe_label)}</span></td>
-        <td style="font-size:12px;word-break:break-word">${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?escHtml(parts.join(' · ')):'—';})()}${r.review_catatan?`<div style="color:var(--accent);margin-top:2px">${escHtml(r.review_catatan)}</div>`:''}</td>
-        <td style="text-align:center">${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${r.attachment_url+(r.attachment_url.includes('?')?'&':'?')+'token='+encodeURIComponent(state.authToken||'')}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent)">Lihat</a>`:'—'}</td>
+        <td style="font-size:12px;word-break:break-word">${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?escHtml(parts.join(' · ')):'-';})()}${r.review_catatan?`<div style="color:var(--accent);margin-top:2px">${escHtml(r.review_catatan)}</div>`:''}</td>
+        <td style="text-align:center">${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${r.attachment_url+(r.attachment_url.includes('?')?'&':'?')+'token='+encodeURIComponent(state.authToken||'')}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent)">Lihat</a>`:'-'}</td>
         <td style="text-align:center"><span class="td-status ${r.status==='approved'?'status-hadir':r.status==='rejected'?'status-alpha':'status-terlambat'}" style="font-size:11px">
           ${r.status==='approved'?icon('check-circle')+' Disetujui':r.status==='rejected'?icon('x-circle')+' Ditolak':icon('hourglass')+' Menunggu'}
         </span></td>

@@ -38,11 +38,11 @@ export function closeAdminModal() {
 }
 
 export function adminInit() {
-  const opts=`<option value="">— Semua —</option>`+
+  const opts=`<option value="">Semua</option>`+
     state.pegawaiList.map(p=>`<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)} (${escHtml(String(p.pin))})</option>`).join('');
   document.getElementById('adm-filter-pin').innerHTML=opts;
   document.getElementById('resetpw-pin').innerHTML=
-    `<option value="">— Pilih Karyawan —</option>`+
+    `<option value="">Pilih Karyawan</option>`+
     state.pegawaiList.map(p=>`<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)} (${escHtml(String(p.pin))})</option>`).join('');
   const today=new Date().toISOString().slice(0,10);
   document.getElementById('adm-dari').value=today;
@@ -77,7 +77,7 @@ export function renderRawScans(data) {
   if(!data.length){tbody.innerHTML=`<tr><td colspan="4"><div class="empty-state"><div class="empty-icon">${icon('clipboard-list')}</div><div class="empty-text">Tidak ada data</div></div></td></tr>`;return;}
   tbody.innerHTML=data.map((r,i)=>`
     <tr id="raw-row-${i}">
-      <td>${escHtml(r.nama||'—')}</td>
+      <td>${escHtml(r.nama||'-')}</td>
       <td style="font-family:var(--font-mono);font-size:12px">${escHtml(String(r.pin))}</td>
       <td>
         <span id="raw-view-dt-${i}" style="font-family:var(--font-mono);font-size:13px">${escHtml(r.scan_date)}</span>${r.sn==='FACE'?` <a href="/api/face/foto?pin=${encodeURIComponent(r.pin)}&at=${encodeURIComponent(r.scan_date)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Foto absen wajah">📷</a>`:''}
@@ -151,12 +151,12 @@ export function renderAdminPegawai() {
     <tr id="peg-row-${i}">
       <td style="font-family:var(--font-mono);font-size:12px">${escHtml(String(p.pin))}</td>
       <td><span id="pv-nama-${i}">${escHtml(p.nama)}</span><input id="pi-nama-${i}" type="text" value="${escHtml(p.nama)}" style="display:none;width:140px" /></td>
-      <td><span id="pv-nip-${i}">${escHtml(p.nip||'—')}</span><input id="pi-nip-${i}" type="text" value="${escHtml(p.nip||'')}" style="display:none;width:110px" /></td>
-      <td><span id="pv-telp-${i}">${escHtml(p.telp||'—')}</span><input id="pi-telp-${i}" type="text" value="${escHtml(p.telp||'')}" style="display:none;width:120px" /></td>
+      <td><span id="pv-nip-${i}">${escHtml(p.nip||'-')}</span><input id="pi-nip-${i}" type="text" value="${escHtml(p.nip||'')}" style="display:none;width:110px" /></td>
+      <td><span id="pv-telp-${i}">${escHtml(p.telp||'-')}</span><input id="pi-telp-${i}" type="text" value="${escHtml(p.telp||'')}" style="display:none;width:120px" /></td>
       <td>
-        <span id="pv-dept-${i}">${escHtml(p.departemen||'—')}</span>
+        <span id="pv-dept-${i}">${escHtml(p.departemen||'-')}</span>
         <select id="pi-dept-${i}" style="display:none;font-size:12px;min-width:120px">
-          <option value="">— Pilih —</option>
+          <option value="">Pilih</option>
           ${deptOpts}
         </select>
       </td>
@@ -167,10 +167,10 @@ export function renderAdminPegawai() {
           <option value="0" ${p.status==0?'selected':''}>Nonaktif</option>
         </select>
       </td>
-      <td style="text-align:center"><span class="td-status ${p.sisa_lupa>0?'status-hadir':'status-alpha'}" style="font-size:11px" title="Sisa kuota lupa absensi mandiri (lifetime)">${p.sisa_lupa ?? '—'}</span></td>
+      <td style="text-align:center"><span class="td-status ${p.sisa_lupa>0?'status-hadir':'status-alpha'}" style="font-size:11px" title="Sisa kuota lupa absensi mandiri (lifetime)">${p.sisa_lupa ?? '-'}</span></td>
       <td style="white-space:nowrap">
         <span id="peg-view-btns-${i}">
-          <button class="btn-icon" onclick="openProfilModal('${escHtml(String(p.pin))}')" title="${p.foto_low?'Resolusi rendah — ':''}Foto & Data Diri">${icon('user')}${p.foto_low?'<span style="color:#d97706">⚠</span>':''}</button>
+          <button class="btn-icon" onclick="openProfilModal('${escHtml(String(p.pin))}')" title="${p.foto_low?'Resolusi rendah, ':''}Foto & Data Diri">${icon('user')}${p.foto_low?'<span style="color:#d97706">⚠</span>':''}</button>
           ${p.foto?`<a class="btn-icon" href="${escHtml(p.foto)}" download="${escHtml(String(p.pin))}_${escHtml((p.nama||'').toLowerCase().replace(/[^a-z0-9]+/g,'_'))}.jpg" title="Unduh Foto">${icon('download')}</a>`:''}
           <button class="btn-icon" onclick="adminEditPegawaiRow(${i})" title="Edit">${icon('pencil')}</button>
           <button class="btn-icon del" onclick="adminDeletePegawai('${escHtml(String(p.pin))}','${escHtml(p.nama)}')" title="Hapus">${icon('trash-2')}</button>
@@ -253,7 +253,7 @@ export async function loadSyncDevices() {
     if(!json.success) return;
     const opts=json.data.map(id=>`<option value="${escHtml(id)}">${escHtml(id)}</option>`).join('');
     const sel=document.getElementById('sync-device');
-    sel.innerHTML='<option value="">— Semua Mesin —</option>'+opts;
+    sel.innerHTML='<option value="">Semua Mesin</option>'+opts;
     const du=document.getElementById('devuser-cid');
     if(du) du.innerHTML=opts;
   }catch(_){}
@@ -278,7 +278,7 @@ export async function runBackfill() {
     const json=await res.json();
     if(!json.success) throw new Error(json.message);
     const mesin=cloudId||'semua mesin';
-    okEl.textContent=`Selesai (${mesin}) — ${json.inserted} data baru, ${json.duplicate} duplikat diabaikan (total: ${json.total}).`;
+    okEl.textContent=`Selesai (${mesin}): ${json.inserted} data baru, ${json.duplicate} duplikat diabaikan (total: ${json.total}).`;
     okEl.classList.add('show');
   }catch(e){errEl.textContent=e.message;errEl.classList.add('show');}
   finally{btn.innerHTML=icon('refresh-cw') + ' Sinkronisasi';btn.disabled=false;}
@@ -299,10 +299,10 @@ export async function runSetTime() {
     const results = json.results || [];
     const lines   = results.map(r => `${r.cloud_id}: ${r.success ? 'OK' : (r.message||'Gagal')}`).join(' | ');
     if (json.success) {
-      okEl.textContent  = `Perintah terkirim — ${lines}`;
+      okEl.textContent  = `Perintah terkirim: ${lines}`;
       okEl.classList.add('show');
     } else {
-      errEl.textContent = `Sebagian gagal — ${lines}`;
+      errEl.textContent = `Sebagian gagal: ${lines}`;
       errEl.classList.add('show');
     }
   } catch(e) {
@@ -317,7 +317,7 @@ export function populateSyncUserSelect() {
   const sel = document.getElementById('syncuser-pin');
   if (!sel) return;
   const opts = (state.pegawaiList || []).map(p => `<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)} (${escHtml(String(p.pin))})</option>`).join('');
-  sel.innerHTML = '<option value="">— Semua Karyawan —</option>' + opts;
+  sel.innerHTML = '<option value="">Semua Karyawan</option>' + opts;
 }
 
 export async function runSyncUserInfo() {
@@ -339,10 +339,10 @@ export async function runSyncUserInfo() {
     const results = json.results || [];
     const lines   = results.map(r => `${r.cloud_id}: ${r.sent} terkirim${r.failed ? `, ${r.failed} gagal` : ''}`).join(' | ');
     if (json.success) {
-      okEl.textContent = `Selesai — ${json.total_karyawan} karyawan — ${lines}`;
+      okEl.textContent = `Selesai: ${json.total_karyawan} karyawan, ${lines}`;
       okEl.classList.add('show');
     } else {
-      errEl.textContent = `Sebagian gagal — ${lines}`;
+      errEl.textContent = `Sebagian gagal: ${lines}`;
       errEl.classList.add('show');
     }
   } catch(e) {
@@ -384,10 +384,10 @@ export async function openProfilModal(pin) {
   const emp = (state.pegawaiList || []).find(p => String(p.pin) === String(_profilPin));
   _profilNama = self ? (au.name || '') : (emp?.nama || '');
 
-  $('acc-title').textContent = self ? 'Pengaturan Akun' : `Profil — ${_profilNama}`;
-  $('us-nama').textContent     = _profilNama || '—';
-  $('us-username').textContent = (self ? au.nip : emp?.nip) || '—';
-  $('us-role').textContent     = self ? (au.role || '—') : 'karyawan';
+  $('acc-title').textContent = self ? 'Pengaturan Akun' : `Profil: ${_profilNama}`;
+  $('us-nama').textContent     = _profilNama || '-';
+  $('us-username').textContent = (self ? au.nip : emp?.nip) || '-';
+  $('us-role').textContent     = self ? (au.role || '-') : 'karyawan';
   $('us-pin').textContent      = _profilPin || '(tidak terhubung ke karyawan)';
   ['us-pw-baru', 'us-pw-konfirm'].forEach(id => $(id).value = '');
   hideMsgs('us-pw-err', 'us-pw-ok', 'us-data-err', 'us-data-ok', 'us-foto-err');
@@ -418,7 +418,7 @@ export async function openProfilModal(pin) {
     renderAvatar($('us-avatar'), _profilNama, d.foto);
     _setFotoHint(!!d.foto, d.foto_low, d.foto_dim);
     _profilData = d;
-    $('us-username').textContent = d.nip || '—';
+    $('us-username').textContent = d.nip || '-';
     _renderProfilIdCard();
   } catch (e) { showMsg('us-data-err', 'Gagal terhubung ke server.'); }
 }
@@ -457,7 +457,7 @@ export async function saveProfil() {
 }
 
 // Editor crop 3:4: geser (drag) + zoom. Hasil maks 900×1200 (tanpa upscale), JPEG q0.92.
-let _crop = null; // { img, url, zoom, cx, cy } — cx/cy = titik tengah crop dalam piksel gambar
+let _crop = null; // { img, url, zoom, cx, cy }: cx/cy = titik tengah crop dalam piksel gambar
 
 function _cropSize() {
   const { img, zoom } = _crop;

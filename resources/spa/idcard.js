@@ -150,7 +150,7 @@ export function renderCutoutList() {
     const pin = escHtml(String(p.pin));
     return `<div class="idc-cut-row">
       <span class="idc-cut-name">${escHtml(p.nama)}</span>
-      <span class="idc-cut-st ${p.cutout ? 'ok' : ''}">${p.cutout ? '✓ cutout' : '—'}</span>
+      <span class="idc-cut-st ${p.cutout ? 'ok' : ''}">${p.cutout ? '✓ cutout' : '-'}</span>
       ${p.foto ? `<a class="btn btn-ghost btn-sm" href="${escHtml(p.foto)}" download="${pin}_${escHtml(slug(p.nama))}.jpg" title="Unduh foto asli untuk diedit">Foto ↓</a>` : '<span class="idc-cut-st">tanpa foto</span>'}
       <label class="btn btn-ghost btn-sm">Upload PNG<input type="file" accept="image/png" hidden onchange="uploadCutout('${pin}',this)"></label>
       ${p.cutout ? `<button class="btn btn-ghost btn-sm" onclick="deleteCutout('${pin}')">Hapus</button>` : ''}
@@ -176,7 +176,7 @@ function _trimAlpha(file) {
         if (a === 255) opaque++;
       }
       if (x1 < 0) return reject(new Error('Gambar kosong (transparan semua)'));
-      if (opaque === c.width * c.height) return reject(new Error('PNG tidak transparan — hapus background dulu'));
+      if (opaque === c.width * c.height) return reject(new Error('PNG tidak transparan, hapus background dulu'));
       const o = document.createElement('canvas');
       o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
       o.getContext('2d').drawImage(c, -x0, -y0);
@@ -241,7 +241,7 @@ async function _designInfo(side) {
   if (!img) { el.textContent = 'Gagal memuat'; return; }
   const low = img.naturalWidth < MIN_W || img.naturalHeight < MIN_H;
   el.classList.toggle('warn', low);
-  el.textContent = `${img.naturalWidth}×${img.naturalHeight} px` + (low ? ` — ⚠ Resolusi rendah. Disarankan minimal ${MIN_W}×${MIN_H} px.` : '');
+  el.textContent = `${img.naturalWidth}×${img.naturalHeight} px` + (low ? `. ⚠ Resolusi rendah. Disarankan minimal ${MIN_W}×${MIN_H} px.` : '');
 }
 
 export async function uploadIdCardDesign(side, input) {
