@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -45,6 +46,7 @@ class PegawaiController extends Controller
             return response()->json(['success' => false, 'message' => 'PIN dan Nama wajib diisi'], 400);
 
         $maxId = (DB::table('pegawai')->max('pegawai_id') ?? 0) + 1;
+        $tempPassword = Str::random(6);
 
         try {
             DB::table('pegawai')->insert([
@@ -59,6 +61,8 @@ class PegawaiController extends Controller
                 'pegawai_privilege'   => '0',
                 'pegawai_status'      => 1,
                 'gender'              => 1,
+                'password'            => Hash::make($tempPassword),
+                'must_change_password' => true,
             ]);
         } catch (\Illuminate\Database\QueryException $e) {
             if (str_contains($e->getMessage(), 'Duplicate')) {
@@ -67,7 +71,7 @@ class PegawaiController extends Controller
             throw $e;
         }
 
-        return response()->json(['success' => true, 'message' => 'Karyawan berhasil ditambahkan', 'id' => $maxId]);
+        return response()->json(['success' => true, 'message' => 'Karyawan berhasil ditambahkan', 'id' => $maxId, 'temp_password' => $tempPassword]);
     }
 
     public function update(Request $request, string $pin)

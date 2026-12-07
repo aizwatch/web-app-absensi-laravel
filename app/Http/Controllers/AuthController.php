@@ -52,7 +52,10 @@ class AuthController extends Controller
             ->first();
 
         if ($pegawai) {
-            if ($pegawai->password && ! Hash::check($password, $pegawai->password)) {
+            if (! $pegawai->password) {
+                return response()->json(['success' => false, 'message' => 'Akun belum diaktifkan. Minta admin untuk mereset password Anda.'], 403);
+            }
+            if (! Hash::check($password, $pegawai->password)) {
                 return response()->json(['success' => false, 'message' => 'Password salah'], 401);
             }
 

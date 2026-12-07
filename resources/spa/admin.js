@@ -239,7 +239,7 @@ export async function adminAddPegawai() {
     const res=await fetch('/api/pegawai',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({data:{pegawai_pin:pin,pegawai_nama:nama,pegawai_nip:nip,pegawai_telp:telp,pegawai_departemen:dept||null}})});
     const json=await res.json();
     if(!json.success){errEl.textContent=json.message;errEl.classList.add('show');return;}
-    okEl.textContent=`Karyawan "${nama}" berhasil ditambahkan`; okEl.classList.add('show');
+    okEl.textContent=`Karyawan "${nama}" berhasil ditambahkan.`+(json.temp_password?` Password sementara: ${json.temp_password} (catat dan berikan ke karyawan, hanya tampil sekali)`:''); okEl.classList.add('show');
     document.getElementById('np-pin').value=document.getElementById('np-nama').value=document.getElementById('np-nip').value=document.getElementById('np-telp').value=document.getElementById('np-dept').value='';
     await adminLoadPegawai(); populatePickerSelect();
     showToast('Berhasil',`${nama} ditambahkan`);
