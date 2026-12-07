@@ -51,7 +51,8 @@ npm run build
 - Dual source: checks `pegawai` table first, falls back to `users` table
 - Token stored in `auth_token` column on both tables
 - Middleware: `AuthMiddleware` validates token, optional `:admin` role gate
-- Token accepted from `Authorization: Bearer` **or** `?token=` query string (needed for direct-link downloads like `absensi-mandiri/{id}/attachment`)
+- Token accepted from `Authorization: Bearer` only; `?token=` was removed because it leaks into history and server logs
+- Token expires 30 days after login (`auth_token_expires_at`, rolling: extended on use when under 29 days left); changing password revokes the old token and returns a new one
 - Authed user is on `$request->attributes->get('auth_user')` — a stdClass with `_source` (`pegawai`|`users`), `role`, `pegawai_pin`, `must_change_password`. Not `Auth::user()`.
 - Route gating is per-route in `routes/api.php`, not a global group: reads are `AuthMiddleware`, writes/admin endpoints are `AuthMiddleware::class.':admin'`. Webhook is unauthenticated (validated by `cloud_id`, `throttle:60,1`).
 - `PinMiddleware` exists but is unused (legacy)

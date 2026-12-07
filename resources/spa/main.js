@@ -48,6 +48,7 @@ import {
 import {
   initFaceScan, openFaceScan, closeFaceScan, captureFace,
   faceAddLocation, faceSetLoc, faceRemoveLoc, faceRenderEmps, faceTogglePin, faceResetEnroll, faceSaveSettings,
+  faceLihatFotoEnroll, faceLihatFotoScan,
 } from './face.js';
 import {
   openLaporanModal, closeLaporanModal, generateLaporan,
@@ -99,6 +100,7 @@ Object.assign(window, {
   // absen wajah
   openFaceScan, closeFaceScan, captureFace,
   faceAddLocation, faceSetLoc, faceRemoveLoc, faceRenderEmps, faceTogglePin, faceResetEnroll, faceSaveSettings,
+  faceLihatFotoEnroll, faceLihatFotoScan,
 
   // icons
   icon,

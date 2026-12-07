@@ -5,13 +5,14 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AuthMiddleware
 {
     public function handle(Request $request, Closure $next, string $role = null): mixed
     {
-        $token = $request->bearerToken() ?: $request->query('token');
+        $token = $request->bearerToken();
 
         if (! $token) {
             return response()->json(['success' => false, 'message' => 'Tidak terautentikasi'], 401);
@@ -21,6 +22,12 @@ class AuthMiddleware
         $pegawai = DB::table('pegawai')->where('auth_token', $token)->first();
 
         if ($pegawai) {
+            // ?? null: kode bisa naik sebelum migrate dijalankan; jangan 500 di semua request.
+            if ($this->kedaluwarsa($pegawai->auth_token_expires_at ?? null)) {
+                return response()->json(['success' => false, 'message' => 'Sesi berakhir. Silakan login kembali.'], 401);
+            }
+            $this->perpanjang('pegawai', $pegawai->auth_token_expires_at ?? null, fn ($q) => $q->where('auth_token', $token));
+
             $auth = (object) [
                 '_source'              => 'pegawai',
                 'name'                 => $pegawai->pegawai_nama,
@@ -43,6 +50,11 @@ class AuthMiddleware
             return response()->json(['success' => false, 'message' => 'Token tidak valid atau sudah logout'], 401);
         }
 
+        if ($this->kedaluwarsa($user->auth_token_expires_at)) {
+            return response()->json(['success' => false, 'message' => 'Sesi berakhir. Silakan login kembali.'], 401);
+        }
+        $this->perpanjang('users', $user->auth_token_expires_at, fn ($q) => $q->where('auth_token', $token));
+
         if ($role === 'admin' && $user->role !== 'admin') {
             return response()->json(['success' => false, 'message' => 'Akses ditolak — hanya admin'], 403);
         }
@@ -58,5 +70,20 @@ class AuthMiddleware
         $request->attributes->set('auth_user', $auth);
 
         return $next($request);
+    }
+
+    /** NULL = token lama sebelum migration, tetap sah sampai login berikutnya. */
+    private function kedaluwarsa(?string $expires): bool
+    {
+        return $expires !== null && Carbon::parse($expires)->lte(now());
+    }
+
+    /** Rolling: perpanjang bila sisa masa berlaku sudah di bawah 29 hari. */
+    private function perpanjang(string $table, ?string $expires, Closure $query): void
+    {
+        if ($expires === null || Carbon::parse($expires)->gte(now()->addDays(29))) {
+            return;
+        }
+        $query(DB::table($table))->update(['auth_token_expires_at' => now()->addDays(30)]);
     }
 }

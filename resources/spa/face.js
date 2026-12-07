@@ -340,11 +340,31 @@ export function faceRenderEmps(q) {
       <input type="checkbox" ${on ? 'checked' : ''} onchange="faceTogglePin('${escHtml(pin)}',this.checked)" />
       <span style="flex:1">${escHtml(p.nama)} <span class="face-muted">(${escHtml(pin)})</span></span>
       ${enr ? `<span class="face-muted">wajah terdaftar</span>
-        <a class="face-link" href="/api/face/foto?enroll=1&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Lihat foto pendaftaran">Foto</a>
+        <button type="button" class="face-link" style="background:none;border:none;cursor:pointer" onclick="faceLihatFotoEnroll('${escHtml(pin)}')" title="Lihat foto pendaftaran">Foto</button>
         <button class="btn btn-ghost face-reset" onclick="event.preventDefault();faceResetEnroll('${escHtml(pin)}')">Reset wajah</button>` : ''}
     </label>`;
   }).join('') || '<p class="face-muted">Tidak ada karyawan</p>';
 }
+
+export function faceLihatFotoEnroll(pin) {
+  return faceLihatFoto(`/api/face/foto?enroll=1&pin=${encodeURIComponent(pin)}`);
+}
+
+export function faceLihatFotoScan(pin, at) {
+  return faceLihatFoto(`/api/face/foto?pin=${encodeURIComponent(pin)}&at=${encodeURIComponent(at)}`);
+}
+
+// Token tidak boleh ada di URL, jadi foto diambil lewat fetch lalu ditampilkan sebagai blob.
+async function faceLihatFoto(url) {
+  try {
+    const res = await fetch(url, { headers: authHeaders() });
+    if (!res.ok) { showToast('Gagal', 'Gagal memuat foto.'); return; }
+    const obj = URL.createObjectURL(await res.blob());
+    window.open(obj, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(obj), 60000);
+  } catch (e) { showToast('Gagal', 'Gagal memuat foto.'); }
+}
+
 
 export function faceTogglePin(pin, on) {
   cfg.pins = on ? [...new Set([...cfg.pins.map(String), pin])] : cfg.pins.map(String).filter(p => p !== pin);

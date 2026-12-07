@@ -322,23 +322,17 @@ class AbsensiMandiriController extends Controller
         }
     }
 
-    /** GET /api/absensi-mandiri/{id}/attachment?token= */
+    /** GET /api/absensi-mandiri/{id}/attachment */
     public function attachment(Request $request, int $id)
     {
-        // Validasi token via query param (untuk buka di tab baru)
-        $token = $request->query('token') ?: $request->bearerToken();
-        if (! $token) {
-            return response()->json(['success' => false, 'message' => 'Tidak terautentikasi'], 401);
-        }
-        $valid = DB::table('pegawai')->where('auth_token', $token)->exists()
-              || \App\Models\User::where('auth_token', $token)->exists();
-        if (! $valid) {
-            return response()->json(['success' => false, 'message' => 'Token tidak valid'], 401);
-        }
+        $auth = $request->attributes->get('auth_user');
 
         $row = DB::table('absensi_mandiri')->where('id', $id)->first();
         if (! $row || ! $row->attachment) {
             abort(404);
+        }
+        if ($auth->role !== 'admin' && (string) $row->pegawai_pin !== (string) $auth->pegawai_pin) {
+            return response()->json(['success' => false, 'message' => 'Tidak punya akses'], 403);
         }
         if (! Storage::disk('public')->exists($row->attachment)) {
             abort(404);

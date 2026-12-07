@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { escHtml, showToast, switchAdminStab, renderAvatar } from './utils.js';
-import { authHeaders } from './auth.js';
+import { authHeaders, saveAuthSession } from './auth.js';
 import { populatePickerSelect, initPicker } from './picker.js';
 import { ensureSettingsLoaded, renderDepartmentsCard, isSettingsDirty } from './settings.js';
 import { icon } from './icons.js';
@@ -80,7 +80,7 @@ export function renderRawScans(data) {
       <td>${escHtml(r.nama||'-')}</td>
       <td style="font-family:var(--font-mono);font-size:12px">${escHtml(String(r.pin))}</td>
       <td>
-        <span id="raw-view-dt-${i}" style="font-family:var(--font-mono);font-size:13px">${escHtml(r.scan_date)}</span>${r.sn==='FACE'?` <a href="/api/face/foto?pin=${encodeURIComponent(r.pin)}&at=${encodeURIComponent(r.scan_date)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Foto absen wajah">📷</a>`:''}
+        <span id="raw-view-dt-${i}" style="font-family:var(--font-mono);font-size:13px">${escHtml(r.scan_date)}</span>${r.sn==='FACE'?` <a href="#" onclick="faceLihatFotoScan('${escHtml(String(r.pin))}','${escHtml(r.scan_date)}');return false" title="Foto absen wajah">📷</a>`:''}
         <input id="raw-edit-dt-${i}" type="datetime-local" value="${r.scan_date.replace(' ','T').slice(0,16)}" style="display:none" />
       </td>
       <td style="white-space:nowrap">
@@ -560,8 +560,17 @@ function _setFotoHint(has, low, dim) {
     : 'Foto portrait (rasio 3:4). Disarankan minimal 600×800 px.';
 }
 
-export function exportFotoZip() {
-  window.location.href = `/api/pegawai/foto/zip?token=${encodeURIComponent(state.authToken)}`;
+export async function exportFotoZip() {
+  try {
+    const res = await fetch('/api/pegawai/foto/zip', { headers: authHeaders() });
+    if (!res.ok) { showToast('Gagal', 'Gagal mengunduh foto karyawan.'); return; }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `foto-karyawan-${new Date().toLocaleDateString('sv-SE').replace(/-/g, '')}.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (e) { showToast('Gagal', 'Gagal mengunduh foto karyawan.'); }
 }
 
 async function _refreshFoto() {
@@ -601,6 +610,7 @@ export async function userChangePassword() {
     const res=await fetch('/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({password:pw,password_confirmation:confirm})});
     const json=await res.json();
     if(!json.success){errEl.textContent=json.message;errEl.classList.add('show');return;}
+    saveAuthSession(json.data.token, {...state.authUser, must_change_password:false});
     okEl.textContent='Password berhasil diubah.'; okEl.classList.add('show');
     document.getElementById('us-pw-baru').value='';
     document.getElementById('us-pw-konfirm').value='';

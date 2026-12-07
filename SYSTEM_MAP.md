@@ -31,7 +31,7 @@ Cakupan: satu aplikasi (bukan monorepo) di folder `app/`. Di luar repo hanya ada
 
 **1. Login dan token**
 `SPA doLogin[auth.js] -> POST /api/auth/login -> AuthController[login] -> DB pegawai(pin, status=1; password kosong lolos tanpa cek) | fallback User[username] -> Str::random(60) simpan ke auth_token -> SPA saveAuthSession(localStorage) -> afterLogin[main.js] (applyAuthUI, loadAppSettings, initPicker, initFaceScan, mulai polling)`
-Request berikutnya: `AuthMiddleware[handle] (Bearer atau ?token=) -> pegawai.auth_token -> users.auth_token -> set auth_user; ":admin" menolak non-admin (403)`.
+Request berikutnya: `AuthMiddleware[handle] (Bearer saja) -> pegawai.auth_token -> users.auth_token -> tolak bila auth_token_expires_at lewat (401 'Sesi berakhir') -> perpanjang 30 hari bila sisa < 29 hari -> set auth_user; ":admin" menolak non-admin (403)`.
 Ganti password wajib: `doForceChangePw[auth.js] -> POST /api/auth/change-password -> AuthController[changePassword]`.
 
 **2. Scan masuk dari mesin (real time)**
@@ -230,12 +230,13 @@ Hasil baca kode, belum diuji jalan, kecuali disebut.
 - `GET /api/auth/users` publik dan membuka daftar username dan nama.
 - Webhook hanya dijaga `cloud_id` (bukan rahasia kuat) dan throttle 60/menit.
 - `FaceScanController` tercatat sendiri sebagai pilot: descriptor dihitung di browser, GPS bisa dipalsukan, tidak ada liveness.
-- Token juga diterima lewat query `?token=` (dipakai untuk tautan unduhan), sehingga bisa tercatat di URL.
+- Token hanya lewat header `Authorization: Bearer`; unduhan (ZIP foto, foto wajah, lampiran) diambil lewat `fetch` lalu ditampilkan sebagai blob, sehingga token tidak masuk URL.
 - `FingerspotApiService` dan `SyncController` memakai `withoutVerifying()` (sertifikat TLS tidak diverifikasi).
 - `public/dashboard.html`: pemanggilan `/api/*` tanpa header token ditemukan; rute itu butuh token sehingga kemungkinan 401. Belum diverifikasi di runtime.
 
 **Data dan konsistensi**
 - Konfigurasi bisnis di satu file JSON tanpa kunci tulis (`SettingsManager::save` menimpa seluruh file); dua admin menyimpan bersamaan bisa saling menimpa. File juga tidak ikut git atau deploy.
+- Token login tidak pernah kedaluwarsa, dan ganti password tidak mencabut token yang sedang aktif.
 - `syncPulangAwalScans` menyisipkan scan hanya saat override dibuat; karyawan yang scan sesudahnya tidak ikut (tertulis di komentar kode).
 - `absensi_mandiri.tipe` memakai enum yang diubah lewat `ALTER TABLE ... MODIFY COLUMN` mentah (sintaks MySQL/MariaDB).
 - Tipe `lupa` dan `customer_visit` menyimpan jam kedua di dalam kolom `catatan` dengan penanda `||jam2=`.
@@ -246,5 +247,5 @@ Hasil baca kode, belum diuji jalan, kecuali disebut.
 - Isi tabel legacy lain di dump (jadwal kerja, izin, cuti, dll.) tidak dipakai kode aplikasi ini; Not found referensi.
 - Query, relasi, dan indeks lengkap `att_log` serta `pegawai` hanya bisa dipastikan dari database hidup (dump hanya salinan).
 - `public/build/spa/*` adalah hasil build; kode yang berjalan di produksi ditentukan file ini, bukan `resources/spa` langsung.
-- Tes otomatis PHP tidak ada selain contoh bawaan; perilaku API tidak punya jaring pengaman tes.
+- Tes otomatis PHP ada di `tests/Unit` dan `tests/Feature` untuk penyimpanan pengaturan dan masa berlaku token; sisanya belum punya jaring pengaman tes.
 - Pemuatan dinamis: `face-api` dan model diambil saat runtime; versi chunk bergantung hash build.

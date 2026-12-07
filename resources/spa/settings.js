@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { escHtml, HARI_LABELS, showToast, switchAdminStab } from './utils.js';
-import { authHeaders } from './auth.js';
+import { authHeaders, saveAuthSession } from './auth.js';
 import { updatePersonalMeta, populatePickerSelect } from './picker.js';
 import { icon } from './icons.js';
 
@@ -778,6 +778,7 @@ export async function adminChangePassword() {
     const res=await fetch('/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders()},body:JSON.stringify({password:pw,password_confirmation:confirm})});
     const json=await res.json();
     if(!json.success){errEl.textContent=json.message;errEl.classList.add('show');return;}
+    saveAuthSession(json.data.token,{...state.authUser,must_change_password:false});
     okEl.textContent='Password berhasil diubah.';okEl.classList.add('show');
     document.getElementById('adm-pw-baru').value='';
     document.getElementById('adm-pw-konfirm').value='';

@@ -116,8 +116,7 @@ export async function doForceChangePw() {
     });
     const json = await res.json();
     if (!json.success) { errEl.textContent = json.message; errEl.classList.add('show'); return; }
-    state.authUser.must_change_password = false;
-    saveAuthSession(state.authToken, state.authUser);
+    saveAuthSession(json.data.token, { ...state.authUser, must_change_password: false });
     document.getElementById('overlay-force-pw').classList.remove('show');
     await afterLogin();
   } catch (e) { errEl.textContent = 'Gagal terhubung ke server.'; errEl.classList.add('show'); }

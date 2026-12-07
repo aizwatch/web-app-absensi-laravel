@@ -68,7 +68,10 @@ class AuthController extends Controller
             }
 
             $token = Str::random(60);
-            DB::table('pegawai')->where('pegawai_pin', $username)->update(['auth_token' => $token]);
+            DB::table('pegawai')->where('pegawai_pin', $username)->update([
+                'auth_token'            => $token,
+                'auth_token_expires_at' => now()->addDays(30),
+            ]);
 
             return response()->json([
                 'success' => true,
@@ -91,6 +94,7 @@ class AuthController extends Controller
 
         $token = Str::random(60);
         $user->auth_token = $token;
+        $user->auth_token_expires_at = now()->addDays(30);
         $user->save();
 
         return response()->json([
@@ -109,9 +113,15 @@ class AuthController extends Controller
         if (! $auth) return response()->json(['success' => true]);
 
         if ($auth->_source === 'pegawai') {
-            DB::table('pegawai')->where('pegawai_pin', $auth->username)->update(['auth_token' => null]);
+            DB::table('pegawai')->where('pegawai_pin', $auth->username)->update([
+                'auth_token'            => null,
+                'auth_token_expires_at' => null,
+            ]);
         } else {
-            User::where('username', $auth->username)->update(['auth_token' => null]);
+            User::where('username', $auth->username)->update([
+                'auth_token'            => null,
+                'auth_token_expires_at' => null,
+            ]);
         }
 
         return response()->json(['success' => true]);
@@ -139,20 +149,33 @@ class AuthController extends Controller
         }
 
         $hashed = Hash::make($pw);
+        $token  = Str::random(60);
 
+        // Sesi lama dicabut, sesi baru langsung diberikan agar frontend tidak perlu login ulang.
         if ($auth->_source === 'pegawai') {
             DB::table('pegawai')->where('pegawai_pin', $auth->username)->update([
-                'password'             => $hashed,
-                'must_change_password' => false,
+                'password'              => $hashed,
+                'must_change_password'  => false,
+                'auth_token'            => $token,
+                'auth_token_expires_at' => now()->addDays(30),
             ]);
         } else {
             User::where('username', $auth->username)->update([
-                'password'             => $hashed,
-                'must_change_password' => false,
+                'password'              => $hashed,
+                'must_change_password'  => false,
+                'auth_token'            => $token,
+                'auth_token_expires_at' => now()->addDays(30),
             ]);
         }
 
-        return response()->json(['success' => true, 'message' => 'Password berhasil diubah']);
+        return response()->json([
+            'success' => true,
+            'message' => 'Password berhasil diubah',
+            'data'    => [
+                'token'                => $token,
+                'must_change_password' => false,
+            ],
+        ]);
     }
 
     /** POST /api/auth/admin-reset-password  [admin only] */
@@ -168,8 +191,9 @@ class AuthController extends Controller
 
         $affected = DB::table('pegawai')->where('pegawai_pin', $pin)->update([
             'password'             => Hash::make($tempPassword),
-            'must_change_password' => true,
-            'auth_token'           => null,
+            'must_change_password'  => true,
+            'auth_token'            => null,
+            'auth_token_expires_at' => null,
         ]);
 
         if (! $affected) {

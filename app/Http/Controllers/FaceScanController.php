@@ -104,7 +104,7 @@ class FaceScanController extends Controller
         return $this->ok(null, 'Wajah direset, karyawan bisa daftar ulang');
     }
 
-    /** GET /api/face/foto?pin=&at=Y-m-d H:i:s[&enroll=1] (admin, token via ?token=) — foto audit */
+    /** GET /api/face/foto?pin=&at=Y-m-d H:i:s[&enroll=1] (admin) — foto audit */
     public function foto(Request $request)
     {
         $pin = (string) $request->query('pin');

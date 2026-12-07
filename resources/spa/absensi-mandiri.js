@@ -202,11 +202,27 @@ export function closeAmConfirm() {
   document.getElementById('modal-am-confirm').classList.remove('open');
 }
 
-export function openAttachmentModal(url, ext) {
+let _attachmentObjUrl = null;
+
+function _attachmentId(r) {
+  if (r.id != null) return r.id;
+  const m = /\/api\/absensi-mandiri\/(\d+)\/attachment/.exec(r.attachment_url || '');
+  return m ? m[1] : null;
+}
+
+export async function openAttachmentModal(id, ext) {
+  if (!id) { showToast('Gagal', 'Gagal memuat lampiran.'); return; }
   const imgExts = ['jpg','jpeg','png','gif','webp'];
   const img = document.getElementById('attachment-modal-img');
   const nopreview = document.getElementById('attachment-modal-nopreview');
   const dl = document.getElementById('attachment-modal-download');
+  if (_attachmentObjUrl) { URL.revokeObjectURL(_attachmentObjUrl); _attachmentObjUrl = null; }
+  let url;
+  try {
+    const res = await fetch(`/api/absensi-mandiri/${id}/attachment`, { headers: authHeaders() });
+    if (!res.ok) { showToast('Gagal', 'Gagal memuat lampiran.'); closeAttachmentModal(); return; }
+    url = _attachmentObjUrl = URL.createObjectURL(await res.blob());
+  } catch (e) { showToast('Gagal', 'Gagal memuat lampiran.'); closeAttachmentModal(); return; }
   if (ext && imgExts.includes(ext.toLowerCase())) {
     img.src = url; img.style.display = ''; nopreview.style.display = 'none';
   } else {
@@ -218,6 +234,9 @@ export function openAttachmentModal(url, ext) {
 export function closeAttachmentModal() {
   document.getElementById('modal-attachment').classList.remove('open');
   document.getElementById('attachment-modal-img').src = '';
+  const dl = document.getElementById('attachment-modal-download');
+  if (dl) dl.href = '#';
+  if (_attachmentObjUrl) { URL.revokeObjectURL(_attachmentObjUrl); _attachmentObjUrl = null; }
 }
 
 export async function submitAmConfirmed() {
@@ -285,7 +304,7 @@ export async function loadMyRequests() {
         </div>
         ${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?`<div style="font-size:12px;color:var(--text-muted);margin-top:4px">${escHtml(parts.join(' · '))}</div>`:'';})()}
         ${r.review_catatan?`<div style="font-size:12px;color:var(--accent);margin-top:4px">Admin: ${escHtml(r.review_catatan)}</div>`:''}
-        ${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${r.attachment_url+(r.attachment_url.includes('?')?'&':'?')+'token='+encodeURIComponent(state.authToken||'')}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent);display:inline-block;margin-top:4px">Lihat Lampiran</a>`:''}
+        ${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${_attachmentId(r)}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent);display:inline-block;margin-top:4px">Lihat Lampiran</a>`:''}
       </div>`).join('');
   } catch(e) { el.innerHTML='<div style="color:var(--danger)">Gagal memuat.</div>'; }
 }
@@ -327,7 +346,7 @@ export async function loadAdminRequests() {
         <td style="text-align:center">${r.jam?escHtml(r.jam.slice(0,5)):'-'}</td>
         <td><span style="white-space:nowrap">${escHtml(r.tipe_label)}</span></td>
         <td style="font-size:12px;word-break:break-word">${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?escHtml(parts.join(' · ')):'-';})()}${r.review_catatan?`<div style="color:var(--accent);margin-top:2px">${escHtml(r.review_catatan)}</div>`:''}</td>
-        <td style="text-align:center">${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${r.attachment_url+(r.attachment_url.includes('?')?'&':'?')+'token='+encodeURIComponent(state.authToken||'')}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent)">Lihat</a>`:'-'}</td>
+        <td style="text-align:center">${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${_attachmentId(r)}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent)">Lihat</a>`:'-'}</td>
         <td style="text-align:center"><span class="td-status ${r.status==='approved'?'status-hadir':r.status==='rejected'?'status-alpha':'status-terlambat'}" style="font-size:11px">
           ${r.status==='approved'?icon('check-circle')+' Disetujui':r.status==='rejected'?icon('x-circle')+' Ditolak':icon('hourglass')+' Menunggu'}
         </span></td>
