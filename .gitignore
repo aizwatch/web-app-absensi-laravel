@@ -26,7 +26,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .env.example
-SYSTEM_MAP.md   
 # .claude: hanya skill/agent/hook bersama yang di-commit
 .claude/*
 !.claude/skills/
