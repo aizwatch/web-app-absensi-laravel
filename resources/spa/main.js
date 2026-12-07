@@ -267,23 +267,40 @@ document.addEventListener('keydown', (e) => {
 const _modalTrigger = new WeakMap();
 
 function _focusFirst(overlay) {
+  const focusable = [...overlay.querySelectorAll('[data-focus]')].find(el => el.offsetParent !== null && !el.disabled);
   const field = [...overlay.querySelectorAll('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])')].find(el => el.offsetParent !== null);
   const close = [...overlay.querySelectorAll('.modal-close')].find(el => el.offsetParent !== null);
-  let target = field || close;
+  let target = focusable || field;
   if (!target) {
     target = overlay.querySelector('.modal-box');
     if (target) target.tabIndex = -1;
+    else target = close;
   }
   target?.focus({ preventScroll: true });
+}
+
+// Latar belakang tidak bisa difokus atau dibaca selama modal terbuka.
+const _inertExempt = ['modal-overlay', 'dash-modal-overlay', 'picker-overlay', 'fullscreen-overlay'];
+
+function _syncInert() {
+  const on = !!document.querySelector('.modal-overlay.open, .dash-modal-overlay.open');
+  for (const el of document.body.children) {
+    const tag = el.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || el.id === 'toast-container') continue;
+    if (_inertExempt.some(c => el.classList.contains(c))) continue;
+    el.inert = on;
+  }
 }
 
 function _openOverlay(el) {
   if (_modalTrigger.has(el)) return;
   _modalTrigger.set(el, document.activeElement);
+  _syncInert();
   _focusFirst(el);
 }
 
 function _closeOverlay(el) {
+  _syncInert();
   const trigger = _modalTrigger.get(el);
   _modalTrigger.delete(el);
   if (trigger?.isConnected) trigger.focus({ preventScroll: true });
@@ -296,6 +313,7 @@ function _syncAriaHidden(el) {
 }
 
 document.querySelectorAll('.modal-overlay, .picker-overlay').forEach(_syncAriaHidden);
+_syncInert();
 
 new MutationObserver((records) => {
   for (const rec of records) {
@@ -308,6 +326,7 @@ new MutationObserver((records) => {
           if (el.classList.contains('modal-overlay') && el.classList.contains('open')) _openOverlay(el);
         });
       });
+      _syncInert();
       continue;
     }
     const el = rec.target;

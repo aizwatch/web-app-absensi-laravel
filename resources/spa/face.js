@@ -7,8 +7,10 @@ import { loadPersonalAbsensi } from './table.js';
 
 let faceStatus = { enabled: false, enrolled: false };
 let faceapi = null;
+let libPromise = null;
 let stream = null;
 let gpsPromise = null;
+let starting = false;
 
 // ─────────────── KARYAWAN ───────────────
 
@@ -17,21 +19,37 @@ export async function initFaceScan() {
   try {
     const res = await fetch('/api/face/status', { headers: authHeaders() });
     faceStatus = (await res.json()).data || faceStatus;
-  } catch (e) { faceStatus = { enabled: false, enrolled: false }; }
+  } catch (e) {
+    faceStatus = { enabled: false, enrolled: false };
+    if (btn) btn.style.display = 'none';
+    showToast('Absen wajah', 'Status wajah tidak bisa dimuat. Muat ulang halaman lalu coba lagi.');
+  }
   if (btn) btn.style.display = faceStatus.enabled ? '' : 'none';
+  const label = document.getElementById('btn-absen-wajah-label');
+  if (label) label.textContent = faceStatus.enrolled ? 'Absen Wajah' : 'Daftarkan Wajah';
 }
 
 function ensureModal() {
   if (document.getElementById('modal-face')) return;
   document.body.insertAdjacentHTML('beforeend', `
-  <div class="modal-overlay" id="modal-face">
-    <div class="modal-box" style="max-width:420px">
-      <div class="modal-title"><span id="face-title">Absen Wajah</span><button class="modal-close" onclick="closeFaceScan()" aria-label="Tutup">×</button></div>
-      <div style="position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:3/4">
-        <video id="face-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video>
+  <div class="modal-overlay" id="modal-face" role="dialog" aria-modal="true" aria-labelledby="face-title">
+    <div class="modal-box face-box">
+      <div class="modal-title"><span id="face-title">Absen Wajah</span><button class="modal-close" onclick="closeFaceScan()" aria-label="Tutup kamera">×</button></div>
+      <div class="face-stage" id="face-stage">
+        <video id="face-video" autoplay playsinline muted aria-label="Pratinjau kamera"></video>
+        <div class="face-guide" aria-hidden="true"></div>
+        <div class="face-placeholder" id="face-placeholder">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M178.39,158c-11,19.06-29.39,30-50.39,30s-39.36-10.93-50.39-30a12,12,0,0,1,20.78-12c3.89,6.73,12.91,18,29.61,18s25.72-11.28,29.61-18a12,12,0,1,1,20.78,12ZM236,128A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-24,0a84,84,0,1,0-84,84A84.09,84.09,0,0,0,212,128ZM92,124a16,16,0,1,0-16-16A16,16,0,0,0,92,124Zm72-32a16,16,0,1,0,16,16A16,16,0,0,0,164,92Z"/></svg>
+          <span>Kamera belum aktif</span>
+        </div>
       </div>
-      <p id="face-msg" class="hint" style="margin:12px 0;min-height:2.6em" aria-live="polite"></p>
-      <button class="btn btn-primary" id="face-btn" style="width:100%" onclick="captureFace()" disabled>Memuat…</button>
+      <p class="face-msg" id="face-msg" aria-live="polite"></p>
+      <p class="face-gps" id="face-gps"></p>
+      <p class="face-note" id="face-note" hidden>Foto absen disimpan 2 bulan untuk audit.</p>
+      <div class="face-actions">
+        <button class="btn btn-primary" id="face-btn" data-focus onclick="captureFace()" disabled>Memuat…</button>
+        <button class="btn btn-ghost" onclick="closeFaceScan()">Tutup</button>
+      </div>
     </div>
   </div>`);
 }
@@ -39,7 +57,17 @@ function ensureModal() {
 function msg(text, isErr) {
   const el = document.getElementById('face-msg');
   el.textContent = text;
-  el.style.color = isErr ? 'var(--danger)' : '';
+  el.classList.toggle('err', !!isErr);
+}
+
+function setStage(live) {
+  document.getElementById('face-stage')?.classList.toggle('live', live);
+}
+
+function setGps(text, show) {
+  const el = document.getElementById('face-gps');
+  el.textContent = text;
+  el.classList.toggle('show', show);
 }
 
 function setBtn(label, enabled) {
@@ -64,41 +92,88 @@ function getGps() {
 export async function openFaceScan() {
   ensureModal();
   document.getElementById('face-title').textContent = faceStatus.enrolled ? 'Absen Wajah' : 'Daftar Wajah (sekali saja)';
+  document.getElementById('face-note').hidden = !faceStatus.enrolled;
   document.getElementById('modal-face').classList.add('open');
-  setBtn('Memuat…', false);
   msg(faceStatus.enrolled
     ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup.'
     : 'Pendaftaran hanya sekali. Lepas masker/kacamata gelap, hadap lurus ke kamera.');
+  await startCamera();
+}
 
-  if (!window.isSecureContext) { msg('Kamera & GPS hanya bisa dipakai lewat HTTPS.', true); return; }
-
-  if (faceStatus.enrolled) { gpsPromise = getGps(); gpsPromise.catch(() => {}); } // mulai cari GPS sambil kamera siap
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
-    document.getElementById('face-video').srcObject = stream;
-  } catch (e) {
-    msg('Kamera tidak bisa dibuka. Izinkan akses kamera untuk situs ini.', true);
-    return;
-  }
-  try {
-    if (!faceapi) {
+function loadFaceApi() {
+  if (!libPromise) {
+    const p = (async () => {
       const mod = await import('@vladmandic/face-api');
       await Promise.all([
         mod.nets.tinyFaceDetector.loadFromUri('/models/face'),
         mod.nets.faceLandmark68TinyNet.loadFromUri('/models/face'),
         mod.nets.faceRecognitionNet.loadFromUri('/models/face'),
       ]);
-      faceapi = mod;
+      return mod;
+    })();
+    libPromise = p;
+    p.catch(() => { if (libPromise === p) libPromise = null; });
+  }
+  return libPromise;
+}
+
+async function startCamera() {
+  if (starting) return;
+  starting = true;
+  try {
+    setBtn('Menyiapkan…', false);
+    setStage(false);
+
+    if (!window.isSecureContext) { msg('Kamera & GPS hanya bisa dipakai lewat HTTPS.', true); setBtn('Coba Lagi', true); return; }
+
+    // unduh library paralel dengan izin kamera
+    const lib = !faceapi && (libPromise = loadFaceApi());
+    lib?.catch(() => {});
+
+    if (faceStatus.enrolled) {
+      setGps('Mencari lokasi…', true);
+      gpsPromise = getGps();
+      gpsPromise.then(
+        c => setGps('Lokasi siap (±' + Math.round(c.accuracy) + ' m)', true),
+        () => setGps('Lokasi tidak tersedia. Izinkan akses lokasi.', true),
+      );
     }
+
+    msg('Menyiapkan kamera…');
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
+    } catch (e) {
+      msg('Kamera tidak bisa dibuka. Izinkan akses kamera untuk situs ini.', true);
+      setBtn('Coba Lagi', true);
+      return;
+    }
+    document.getElementById('face-video').srcObject = stream;
+    setStage(true);
+
+    if (!faceapi) {
+      msg('Menyiapkan pengenal wajah…');
+      try {
+        faceapi = await lib;
+      } catch (e) {
+        msg('Gagal memuat pengenal wajah: ' + e.message, true);
+        setBtn('Coba Lagi', true);
+        return;
+      }
+    }
+    msg(faceStatus.enrolled
+      ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup.'
+      : 'Pendaftaran hanya sekali. Lepas masker/kacamata gelap, hadap lurus ke kamera.');
     setBtn(readyLabel(), true);
-  } catch (e) {
-    msg('Gagal memuat pengenal wajah: ' + e.message, true);
+  } finally {
+    starting = false;
   }
 }
 
 export function closeFaceScan() {
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
+  setStage(false);
+  setGps('', false);
   document.getElementById('modal-face')?.classList.remove('open');
 }
 
@@ -111,12 +186,15 @@ function snapshot(video) {
 }
 
 export async function captureFace() {
+  if (!stream) return startCamera();
+  if (!faceapi) return;
   const video = document.getElementById('face-video');
   setBtn('Memproses…', false);
   try {
-    const found = await faceapi
-      .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
-      .withFaceLandmarks(true).withFaceDescriptors();
+    const found = await Promise.race([
+      faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks(true).withFaceDescriptors(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Pengenalan wajah terlalu lama. Coba lagi.')), 12000)),
+    ]);
     if (found.length !== 1) throw new Error(found.length ? 'Terdeteksi lebih dari satu wajah. Pastikan hanya Anda di kamera.' : 'Wajah tidak terdeteksi. Dekatkan wajah & pastikan cahaya cukup.');
 
     const fd = new FormData();
@@ -141,6 +219,8 @@ export async function captureFace() {
     if (!faceStatus.enrolled) {
       faceStatus.enrolled = true;
       document.getElementById('face-title').textContent = 'Absen Wajah';
+      const label = document.getElementById('btn-absen-wajah-label');
+      if (label) label.textContent = 'Absen Wajah';
       msg('Wajah terdaftar. Sekarang Anda bisa absen.');
       gpsPromise = getGps(); gpsPromise.catch(() => {});
       setBtn(readyLabel(), true);
@@ -160,13 +240,23 @@ export async function captureFace() {
 let cfg = { pins: [], locations: [], threshold: 0.5 };
 let enrolledPins = [];
 
+async function readJson(res) {
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch {
+    throw new Error(res.redirected
+      ? 'Sesi berakhir. Muat ulang halaman lalu login lagi.'
+      : 'Server membalas halaman, bukan data. Cek sesi login atau log server.');
+  }
+}
+
 export async function initFaceAdmin() {
   const pane = document.getElementById('astab-face');
   pane.innerHTML = '<p class="hint">Memuat…</p>';
   try {
     const [s, e] = await Promise.all([
-      fetch('/api/settings', { headers: authHeaders() }).then(r => r.json()),
-      fetch('/api/face/enrolled', { headers: authHeaders() }).then(r => r.json()),
+      fetch('/api/settings', { headers: authHeaders() }).then(readJson),
+      fetch('/api/face/enrolled', { headers: authHeaders() }).then(readJson),
     ]);
     cfg = { pins: [], locations: [], threshold: 0.5, ...(s.data?.face_scan || {}) };
     enrolledPins = (e.data || []).map(String);
@@ -180,11 +270,11 @@ export async function initFaceAdmin() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong>Lokasi absen</strong>
         <span style="display:flex;gap:8px">
-          <button class="btn btn-ghost" style="font-size:13px" onclick="faceAddLocation(true)">＋ Lokasi saya sekarang</button>
-          <button class="btn btn-ghost" style="font-size:13px" onclick="faceAddLocation(false)">＋ Tambah</button>
+          <button class="btn btn-ghost" style="font-size:13px" onclick="faceAddLocation(true)">+ Lokasi saya sekarang</button>
+          <button class="btn btn-ghost" style="font-size:13px" onclick="faceAddLocation(false)">+ Tambah</button>
         </span>
       </div>
-      <div style="overflow-x:auto"><table class="data-table" style="min-width:520px">
+      <div style="overflow-x:auto"><table class="data-table face-loc-table">
         <thead><tr><th>Nama</th><th>Latitude</th><th>Longitude</th><th>Radius (m)</th><th></th></tr></thead>
         <tbody id="face-loc-tbody"></tbody>
       </table></div>
@@ -210,11 +300,11 @@ export function faceRenderLocations() {
   if (!cfg.locations.length) { tb.innerHTML = '<tr><td colspan="5" class="face-muted" style="text-align:center;padding:12px">Belum ada lokasi</td></tr>'; return; }
   const inp = (i, k, type, extra = '') => `<input type="${type}" value="${escHtml(String(cfg.locations[i][k] ?? ''))}" ${extra} oninput="faceSetLoc(${i},'${k}',this.value)" style="width:100%" />`;
   tb.innerHTML = cfg.locations.map((l, i) => `<tr>
-    <td>${inp(i, 'nama', 'text')}</td>
-    <td>${inp(i, 'lat', 'number', 'step="any"')}</td>
-    <td>${inp(i, 'lng', 'number', 'step="any"')}</td>
-    <td>${inp(i, 'radius_m', 'number', 'min="10" step="10"')}</td>
-    <td style="white-space:nowrap"><a class="btn-icon" href="https://www.google.com/maps?q=${encodeURIComponent(l.lat + ',' + l.lng)}" target="_blank" rel="noopener" title="Lihat di peta">🗺</a><button class="btn-icon" onclick="faceRemoveLoc(${i})" title="Hapus" aria-label="Hapus lokasi">×</button></td>
+    <td data-label="Nama">${inp(i, 'nama', 'text')}</td>
+    <td data-label="Latitude">${inp(i, 'lat', 'number', 'step="any"')}</td>
+    <td data-label="Longitude">${inp(i, 'lng', 'number', 'step="any"')}</td>
+    <td data-label="Radius (m)">${inp(i, 'radius_m', 'number', 'min="10" step="10"')}</td>
+    <td class="face-loc-actions" style="white-space:nowrap"><a class="face-link" href="https://www.google.com/maps?q=${encodeURIComponent(l.lat + ',' + l.lng)}" target="_blank" rel="noopener" title="Lihat di peta">Peta</a><button class="btn-icon" onclick="faceRemoveLoc(${i})" title="Hapus" aria-label="Hapus lokasi">×</button></td>
   </tr>`).join('');
 }
 
@@ -250,8 +340,8 @@ export function faceRenderEmps(q) {
       <input type="checkbox" ${on ? 'checked' : ''} onchange="faceTogglePin('${escHtml(pin)}',this.checked)" />
       <span style="flex:1">${escHtml(p.nama)} <span class="face-muted">(${escHtml(pin)})</span></span>
       ${enr ? `<span class="face-muted">wajah terdaftar</span>
-        <a class="btn-icon" href="/api/face/foto?enroll=1&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Lihat foto pendaftaran">📷</a>
-        <button class="btn btn-ghost" style="font-size:12px;padding:2px 8px" onclick="event.preventDefault();faceResetEnroll('${escHtml(pin)}')">Reset wajah</button>` : ''}
+        <a class="face-link" href="/api/face/foto?enroll=1&pin=${encodeURIComponent(pin)}&token=${encodeURIComponent(state.authToken)}" target="_blank" rel="noopener" title="Lihat foto pendaftaran">Foto</a>
+        <button class="btn btn-ghost face-reset" onclick="event.preventDefault();faceResetEnroll('${escHtml(pin)}')">Reset wajah</button>` : ''}
     </label>`;
   }).join('') || '<p class="face-muted">Tidak ada karyawan</p>';
 }

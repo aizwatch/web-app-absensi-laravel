@@ -41,6 +41,7 @@ const api = (u) => {
     daily_overrides: [], departments: ['Gudang', 'Admin'], face_scan: { pins: ['7'], locations: [{ nama: 'Kantor', lat: -6.2, lng: 106.8166, radius_m: 50 }], threshold: 0.5 } };
   if (p === '/api/pegawai') return [{ pin: 7, nama: 'Budi Santoso', status: 1, departemen: 'Gudang' }, { pin: 8, nama: 'Sari Dewi', status: 1, departemen: 'Admin' }];
   if (p === '/api/face/status') return { enabled: true, enrolled: true };
+  if (p === '/api/face/enrolled') return ['7'];
   if (p.startsWith('/api/absensi/karyawan/')) return months[u.searchParams.get('bulan')] || [];
   return [];
 };
@@ -51,6 +52,11 @@ http.createServer((req, res) => {
   let f = path.join(ROOT, decodeURIComponent(u.pathname));
   if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(ROOT, 'index.html');
+  if (f.endsWith('index.html') && u.searchParams.get('demo') === '1') {
+    const seed = `<script>localStorage.setItem('_auth',JSON.stringify({token:'mock',user:{}}));</script>`;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(fs.readFileSync(f, 'utf8').replace('</head>', seed + '</head>'));
+  }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
   fs.createReadStream(f).pipe(res);
 }).listen(PORT, () => console.log('mock on ' + PORT + ' role=' + ROLE));
