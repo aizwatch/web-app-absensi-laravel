@@ -580,6 +580,8 @@
     transition: opacity 0.2s, visibility 0s 0.2s;
   }
   .modal-overlay.open { opacity: 1; pointer-events: all; visibility: visible; transition: opacity 0.2s, visibility 0s 0s; }
+  /* Halaman di belakang tidak ikut bergerak saat modal terbuka */
+  html:has(.modal-overlay.open) { overflow: hidden; }
 
   .modal-box {
     background: var(--glass-bg);
@@ -609,6 +611,7 @@
   .modal-body-scroll {
     max-height: calc(100vh - 220px);
     overflow-y: auto;
+    overscroll-behavior: contain; /* gulir mentok di ujung tidak menular ke halaman belakang */
     padding-right: 4px;
   }
 

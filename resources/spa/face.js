@@ -12,6 +12,7 @@ let libPromise = null;
 let stream = null;
 let gpsPromise = null;
 let starting = false;
+let camGen = 0; // naik tiap kamera dibuka/ditutup; hasil getUserMedia lama yang telat datang dibuang
 let libStage = 'unduh'; // unduh → siapkan → siap
 let progTimer = null;
 let progTick = null;
@@ -57,6 +58,12 @@ function ensureModal() {
       </div>
     </div>
   </div>`);
+  // Safari mematikan kamera saat aplikasi ditinggal; nyalakan lagi saat kembali, tanpa muat ulang halaman
+  document.addEventListener('visibilitychange', () => {
+    if (!document.getElementById('modal-face').classList.contains('open')) return;
+    if (document.hidden) stopCamera();
+    else startCamera();
+  });
 }
 
 function msg(text, isErr) {
@@ -168,15 +175,15 @@ function busy(textFn) {
 async function startCamera() {
   if (starting) return;
   starting = true;
+  const gen = ++camGen;
   try {
     setBtn('Menyiapkan…', false);
     setStage(false);
 
     if (!window.isSecureContext) { msg('Kamera & GPS hanya bisa dipakai lewat HTTPS.', true); setBtn('Coba Lagi', true); return; }
 
-    // unduh library paralel dengan izin kamera
-    const lib = !faceapi && (libPromise = loadFaceApi());
-    lib?.catch(() => {});
+    // unduh library paralel dengan izin kamera (null bila sudah dimuat; `false?.catch` dulu melempar error di pembukaan kedua)
+    const lib = faceapi ? null : loadFaceApi();
 
     if (faceStatus.enrolled) {
       setGps('Mencari lokasi…', true);
@@ -188,13 +195,17 @@ async function startCamera() {
     }
 
     busy(() => 'Langkah 1 dari 3: membuka kamera…');
+    let s;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
+      s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
     } catch (e) {
+      if (gen !== camGen) return;
       msg('Kamera tidak bisa dibuka. Izinkan akses kamera untuk situs ini.', true);
       setBtn('Coba Lagi', true);
       return;
     }
+    if (gen !== camGen) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s;
     document.getElementById('face-video').srcObject = stream;
     setStage(true);
 
@@ -205,25 +216,35 @@ async function startCamera() {
       try {
         faceapi = await lib;
       } catch (e) {
+        if (gen !== camGen) return;
         msg('Gagal memuat pengenal wajah: ' + e.message, true);
         setBtn('Coba Lagi', true);
         return;
       }
+      if (gen !== camGen) return;
     }
     msg(faceStatus.enrolled
       ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup.'
       : 'Pendaftaran hanya sekali. Lepas masker/kacamata gelap, hadap lurus ke kamera.');
     setBtn(readyLabel(), true);
   } finally {
-    starting = false;
+    if (gen === camGen) starting = false;
   }
 }
 
-export function closeFaceScan() {
+function stopCamera() {
+  camGen++;
+  starting = false;
   busy(null);
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
+  const v = document.getElementById('face-video');
+  if (v) v.srcObject = null;
   setStage(false);
+}
+
+export function closeFaceScan() {
+  stopCamera();
   setGps('', false);
   document.getElementById('modal-face')?.classList.remove('open');
 }
