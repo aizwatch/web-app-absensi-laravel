@@ -15,10 +15,23 @@ const ADMIN_SECTION_PANES = {
 };
 const SETTINGS_SECTIONS = ['shift', 'penugasan', 'libur', 'override', 'resetpw', 'dept'];
 
+export function toggleAdminNav(force) {
+  const nav = document.getElementById('admin-nav');
+  const btn = document.getElementById('admin-menu-btn');
+  if (!nav || !btn) return;
+  const open = typeof force === 'boolean' ? force : !nav.classList.contains('open');
+  nav.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+}
+
 export function showAdminSection(key, btn) {
   const paneId = ADMIN_SECTION_PANES[key];
   if (!paneId) return;
   switchAdminStab(paneId, btn);
+  const menuLabel = document.getElementById('admin-menu-label');
+  if (menuLabel && btn) menuLabel.textContent = btn.textContent.trim();
+  toggleAdminNav(false);
+  if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   document.querySelectorAll('.admin-nav-item').forEach(el => el.setAttribute('aria-selected', el === btn ? 'true' : 'false'));
   if (key === 'sync') { loadSyncDevices(); populateSyncUserSelect(); }
   if (key === 'dept') renderDepartmentsCard();
@@ -29,6 +42,7 @@ export function showAdminSection(key, btn) {
 
 export function openAdminModal() {
   adminInit();
+  toggleAdminNav(false);
   document.getElementById('modal-admin').classList.add('open');
 }
 

@@ -36,7 +36,7 @@ import {
   confirmInjectModal, openRowHistory, deleteOverride, deleteScanNote,
 } from './inject.js';
 import {
-  openAdminModal, closeAdminModal, showAdminSection, adminInit,
+  openAdminModal, closeAdminModal, showAdminSection, adminInit, toggleAdminNav,
   adminLoadScans, adminEditScanRow, adminCancelScanRow, adminSaveScan, adminDeleteScan,
   adminLoadPegawai, adminEditPegawaiRow, adminCancelPegawaiRow,
   adminSavePegawai, adminDeletePegawai, adminAddPegawai,
@@ -86,6 +86,40 @@ function mobileNavSwitch(tabId, navItemId) {
   }
 }
 
+// Keterangan warna di tab Absensi Saya: tersembunyi di HP, dibuka lewat tombol ikon.
+function toggleLegend() {
+  const legend = document.getElementById('personal-legend');
+  const btn = document.getElementById('legend-toggle');
+  if (!legend || !btn) return;
+  const show = legend.classList.toggle('show');
+  btn.setAttribute('aria-expanded', String(show));
+  btn.setAttribute('aria-label', show ? 'Sembunyikan keterangan warna' : 'Tampilkan keterangan warna');
+}
+
+// Menu ☰ header (HP): tombol header tampil sebagai panel yang bisa dibuka-tutup.
+function toggleHeaderMenu(force) {
+  const menu = document.getElementById('header-menu');
+  const btn = document.getElementById('hb-toggle');
+  if (!menu || !btn) return;
+  const open = typeof force === 'boolean' ? force : !menu.classList.contains('open');
+  menu.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  btn.setAttribute('aria-label', open ? 'Tutup menu' : 'Buka menu');
+  if (open) [...menu.querySelectorAll('button')].find(b => b.offsetParent !== null)?.focus();
+}
+document.addEventListener('click', (e) => {
+  if (!document.getElementById('header-menu')?.classList.contains('open')) return;
+  // composedPath: toggleTheme mengganti isi tombol, jadi e.target sudah terlepas dari DOM.
+  const path = e.composedPath();
+  if (path.some(n => n.id === 'hb-toggle')) return;
+  if (path.some(n => n.id === 'theme-btn')) return; // tema: menu tetap terbuka supaya hasilnya terlihat
+  toggleHeaderMenu(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !document.getElementById('header-menu')?.classList.contains('open')) return;
+  toggleHeaderMenu(false);
+  document.getElementById('hb-toggle')?.focus();
+});
 // ── GUARD: unsaved admin settings changes ──
 window.addEventListener('beforeunload', (e) => {
   if (isSettingsDirty()) { e.preventDefault(); e.returnValue = ''; }
@@ -105,7 +139,7 @@ Object.assign(window, {
   // icons
   icon,
   // theme & nav
-  toggleTheme, switchTab, setLiveTanggal, switchStab, switchAdminStab,
+  toggleTheme, toggleHeaderMenu, switchTab, setLiveTanggal, switchStab, switchAdminStab,
   mobileNavSwitch,
 
   // auth
@@ -146,7 +180,7 @@ Object.assign(window, {
   renderCutoutList, uploadCutout, deleteCutout,
 
   // admin page
-  openAdminModal, closeAdminModal, showAdminSection, switchAdminStab,
+  openAdminModal, closeAdminModal, showAdminSection, switchAdminStab, toggleAdminNav,
   adminLoadScans, adminEditScanRow, adminCancelScanRow, adminSaveScan, adminDeleteScan,
   adminEditPegawaiRow, adminCancelPegawaiRow, adminSavePegawai,
   adminDeletePegawai, adminAddPegawai,
@@ -163,7 +197,7 @@ Object.assign(window, {
   loadDashBulanan, loadDashTahunan,
 
   // absensi mandiri
-  toggleAmFields, previewAttachment, initAbsensiMandiri,
+  toggleLegend, toggleAmFields, previewAttachment, initAbsensiMandiri,
   submitAbsensiMandiri, closeAmConfirm, submitAmConfirmed,
   loadMyRequests, loadAdminRequests, adminActionMandiri, revokeAndEditMandiri,
   populateAmAdminPinSelect, debounceAmFilter,

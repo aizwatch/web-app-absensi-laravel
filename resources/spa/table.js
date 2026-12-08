@@ -145,8 +145,9 @@ export async function loadPersonalAbsensi() {
   const [year,month]=state.currentMonth.split('-').map(Number);
   const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
   document.getElementById('p-month-label').textContent=label;
-  document.getElementById('p-table-month').textContent=label;
-  document.getElementById('p-next-month').disabled=state.currentMonth>=thisMonth();
+  const diBulanIni=state.currentMonth>=thisMonth();
+  document.getElementById('p-next-month').disabled=diBulanIni;
+  document.getElementById('p-this-month').disabled=diBulanIni;
   const loading=document.createElement('div');
   loading.className='loading-overlay';
   loading.setAttribute('role','status');
@@ -160,7 +161,7 @@ export async function loadPersonalAbsensi() {
     renderPersonalTable(json.data||[]);
   } catch(_) {
     if(my!==personalSeq) return;
-    ['ps-total','ps-hadir','ps-telat','ps-alpha','p-badge'].forEach(id=>document.getElementById(id).textContent='-');
+    ['ps-total','ps-hadir','ps-telat','ps-alpha'].forEach(id=>document.getElementById(id).textContent='-');
     document.getElementById('personal-tbody').innerHTML=
       `<tr><td colspan="8"><div class="empty-state"><div class="empty-text">Data ${escHtml(label)} gagal dimuat. Periksa koneksi lalu coba lagi.</div><button class="btn btn-ghost" style="margin-top:12px" onclick="loadPersonalAbsensi()">Coba lagi</button></div></td></tr>`;
   } finally {
@@ -213,7 +214,6 @@ export function renderPersonalTable(data) {
     const label=new Date(year,month-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
     tbody.innerHTML=`<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">${icon('clipboard-list')}</div><div class="empty-text">Belum ada data scan untuk ${escHtml(label)}. Pilih bulan lain di atas.</div></div></td></tr>`;
     ['ps-total','ps-hadir','ps-telat','ps-alpha'].forEach(id=>document.getElementById(id).textContent='-');
-    document.getElementById('p-badge').textContent='0 hari kerja';
     return;
   }
   const todayStr=new Date().toLocaleDateString('sv-SE');
@@ -278,7 +278,6 @@ export function renderPersonalTable(data) {
     </tr>`);
   }
   tbody.innerHTML=rows.join('');
-  document.getElementById('p-badge').textContent=`${totalKerja} hari kerja`;
   document.getElementById('ps-total').textContent=totalKerja;
   document.getElementById('ps-hadir').textContent=hadir;
   document.getElementById('ps-telat').textContent=telat;

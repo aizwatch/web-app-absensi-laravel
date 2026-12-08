@@ -98,7 +98,11 @@ export function switchAdminStab(id, btn) {
 
 export function applyTheme(dark) {
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : '');
-  document.getElementById('theme-btn').innerHTML = dark ? icon('sun') : icon('moon');
+  const label = dark ? 'Mode terang' : 'Mode gelap';
+  const btn = document.getElementById('theme-btn');
+  // Label hanya tampil di menu ☰ (HP); di desktop tombol tetap ikon saja.
+  btn.innerHTML = (dark ? icon('sun') : icon('moon')) + `<span class="hb-label">${label}</span>`;
+  btn.setAttribute('aria-label', label);
 }
 
 export function toggleTheme() {

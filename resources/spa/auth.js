@@ -41,7 +41,7 @@ export function applyAuthUI() {
   document.getElementById('btn-admin').style.display          = isAdmin  ? '' : 'none';
   document.getElementById('btn-logout').style.display         = loggedIn ? '' : 'none';
   const gantiBtn = document.getElementById('btn-ganti-karyawan');
-  if (gantiBtn) gantiBtn.style.display = isAdmin ? 'inline-block' : 'none';
+  if (gantiBtn) gantiBtn.style.display = isAdmin ? 'flex' : 'none';
   const liveTgl = document.getElementById('live-tanggal');
   if (liveTgl) {
     liveTgl.style.display = isAdmin ? '' : 'none';

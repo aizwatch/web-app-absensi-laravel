@@ -58,6 +58,7 @@
 
 /* Layout */
 .admin-layout { display: grid; grid-template-columns: 216px 1fr; gap: 28px; align-items: start; }
+.admin-menu-btn { display: none; }
 .admin-nav {
   position: sticky; top: 0; display: flex; flex-direction: column; gap: 22px;
   padding-top: 2px;
@@ -81,15 +82,29 @@
 
 @media (max-width: 900px) {
   .admin-layout { display: block; }
-  .admin-nav {
-    position: static; flex-direction: row; gap: 6px;
-    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-    margin-bottom: 20px; padding-bottom: 4px;
+  /* Menu Admin: tombol + daftar yang bisa dibuka-tutup. Menu Akun (3 item) tampil sebagai tab di bawah. */
+  #admin-modal-box .admin-menu-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px;
+    margin: 0 0 12px; padding: 0 14px;
+    background: var(--av-surface); border: 1px solid var(--av-border-strong);
+    border-radius: 10px; color: var(--av-text); font-family: var(--font-sans);
+    font-size: 14px; font-weight: 600; text-align: left;
   }
-  .admin-nav::-webkit-scrollbar { display: none; }
-  .admin-nav-group { flex-direction: row; gap: 4px; flex-shrink: 0; }
-  .admin-nav-label { display: none; }
-  .admin-nav-item { white-space: nowrap; }
+  #admin-modal-box .admin-menu-btn .icon { width: 20px; height: 20px; }
+  #admin-modal-box .admin-menu-btn .caret { margin-left: auto; transition: transform .2s; }
+  #admin-modal-box .admin-menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
+  #admin-modal-box .admin-nav { display: none; position: static; } /* sticky desktop membuat menu menimpa form saat digulir */
+  #admin-modal-box .admin-nav.open { display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
+  #admin-modal-box .admin-nav-label { display: block; }
+  #admin-modal-box .admin-nav-item { min-height: 48px; font-size: 14px; }
+  /* Menu Akun cuma 3 item: tampil sebagai 3 tab sama lebar, tanpa geser */
+  #modal-settings .admin-nav { position: static; flex-direction: row; gap: 4px; margin-bottom: 16px; }
+  #modal-settings .admin-nav-group { display: contents; }
+  #modal-settings .admin-nav-label { display: none; }
+  #modal-settings .admin-nav-item {
+    flex: 1 1 0; min-width: 0; min-height: 44px; justify-content: center; gap: 6px;
+    padding: 0 6px; white-space: nowrap;
+  }
 }
 
 @media (max-width: 640px) {
