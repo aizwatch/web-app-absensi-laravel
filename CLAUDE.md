@@ -33,7 +33,8 @@ npm run build:spa
 # Watch SPA during development
 npm run dev:spa
 
-# Build Blade assets
+# Build Blade assets + SPA. Plesk runs this on every deploy; Laravel's vite build empties
+# public/build, so it must rebuild the SPA too
 npm run build
 
 # Lint PHP
