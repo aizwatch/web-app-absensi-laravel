@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\SettingsManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
@@ -60,17 +61,17 @@ class FaceScanController extends Controller
         if (! $desc = $this->descriptor($request)) return $this->fail('Data wajah tidak valid', 422);
 
         $cfg = $this->cfg();
-        if (self::euclidean($desc, json_decode($stored, true)) >= $cfg['threshold'])
-            return $this->fail('Wajah tidak cocok dengan data terdaftar', 422);
+        $selisih = round(self::euclidean($desc, json_decode($stored, true)), 3);
+        if ($selisih >= $cfg['threshold']) return $this->tolak($pin, $selisih, 'Wajah tidak cocok dengan data terdaftar');
 
         $acc = (float) $request->input('accuracy');
         if ($acc > self::MAX_GPS_ACCURACY_M)
-            return $this->fail('Sinyal GPS kurang akurat (±'.round($acc).' m). Coba di tempat terbuka lalu ulangi.', 422);
+            return $this->tolak($pin, $selisih, 'Sinyal GPS kurang akurat (±'.round($acc).' m). Coba di tempat terbuka lalu ulangi.');
 
         if (! $cfg['locations']) return $this->fail('Lokasi absen belum diatur admin', 422);
         [$lokasi, $jarak] = self::nearest((float) $request->input('lat'), (float) $request->input('lng'), $cfg['locations']);
         if ($jarak > $lokasi['radius_m'])
-            return $this->fail('Di luar area absen ('.round($jarak).' m dari '.$lokasi['nama'].', maks '.$lokasi['radius_m'].' m)', 422);
+            return $this->tolak($pin, $selisih, 'Di luar area absen ('.round($jarak).' m dari '.$lokasi['nama'].', maks '.$lokasi['radius_m'].' m)');
 
         $now = now();
         DB::table('att_log')->insert([
@@ -84,6 +85,8 @@ class FaceScanController extends Controller
             'att_id'     => '0',
         ]);
         $request->file('foto')->storeAs('face/scan/'.$now->format('Y-m-d'), "{$pin}_".$now->format('His').'.jpg');
+        // selisih saat berhasil ikut dicatat: menunjukkan seberapa dekat karyawan ke batas threshold
+        Log::info('face scan berhasil', ['pin' => $pin, 'selisih' => $selisih]);
 
         return $this->ok(['jam' => $now->format('H:i:s'), 'lokasi' => $lokasi['nama']],
             'Absen tercatat '.$now->format('H:i').' di '.$lokasi['nama']);
@@ -177,6 +180,14 @@ class FaceScanController extends Controller
     private function ok($data = null, ?string $message = null)
     {
         return response()->json(array_filter(['success' => true, 'message' => $message, 'data' => $data], fn ($v) => $v !== null));
+    }
+
+    /** Absen ditolak: catat selisih wajah ke log supaya threshold bisa disetel dari data nyata. */
+    private function tolak(string $pin, float $selisih, string $message)
+    {
+        Log::warning('face scan ditolak', ['pin' => $pin, 'selisih' => $selisih, 'alasan' => $message]);
+
+        return $this->fail($message, 422);
     }
 
     private function fail(string $message, int $code)

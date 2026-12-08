@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
@@ -18,3 +19,16 @@ Schedule::call(function () {
         if (basename($dir) < $batas) Storage::deleteDirectory($dir);
     }
 })->dailyAt('01:00')->name('face:prune-foto');
+
+// Hapus semua data wajah terdaftar (mis. setelah ganti model face-api); karyawan daftar ulang sekali.
+// Foto audit absen (face/scan) tidak ikut dihapus.
+Artisan::command('face:reset-semua {--force : Wajib untuk benar-benar menghapus}', function () {
+    if (! $this->option('force')) {
+        $jumlah = DB::table('pegawai')->whereNotNull('face_descriptor')->count();
+        $this->warn("$jumlah karyawan punya data wajah. Jalankan dengan --force untuk menghapus semuanya.");
+        return;
+    }
+    $jumlah = DB::table('pegawai')->whereNotNull('face_descriptor')->update(['face_descriptor' => null]);
+    Storage::deleteDirectory('face/enroll');
+    $this->info("$jumlah data wajah dihapus. Karyawan perlu daftar ulang wajah.");
+})->purpose('Hapus semua data wajah terdaftar');

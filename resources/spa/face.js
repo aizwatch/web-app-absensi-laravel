@@ -1,5 +1,6 @@
 // ── ABSEN WAJAH (face scan + GPS), pilot, whitelist di settings.face_scan.pins ──
-// Library face-api (~1 MB) + model (~6.5 MB, /models/face) baru dimuat saat kamera dibuka.
+// Library face-api (~1 MB) + model (~12 MB, /models/face) baru dimuat saat kamera dibuka.
+// Pendeteksi ssd_mobilenetv1 (bukan tiny): lebih tahan wajah yang sebagian tertutup, mis. jilbab.
 import { state } from './state.js';
 import { escHtml, showToast } from './utils.js';
 import { authHeaders } from './auth.js';
@@ -105,8 +106,8 @@ function loadFaceApi() {
     const p = (async () => {
       const mod = await import('@vladmandic/face-api');
       await Promise.all([
-        mod.nets.tinyFaceDetector.loadFromUri('/models/face'),
-        mod.nets.faceLandmark68TinyNet.loadFromUri('/models/face'),
+        mod.nets.ssdMobilenetv1.loadFromUri('/models/face'),
+        mod.nets.faceLandmark68Net.loadFromUri('/models/face'),
         mod.nets.faceRecognitionNet.loadFromUri('/models/face'),
       ]);
       return mod;
@@ -191,10 +192,14 @@ export async function captureFace() {
   const video = document.getElementById('face-video');
   setBtn('Memproses…', false);
   try {
-    const found = await Promise.race([
-      faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks(true).withFaceDescriptors(),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('Pengenalan wajah terlalu lama. Coba lagi.')), 12000)),
+    const all = await Promise.race([
+      faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors(),
+      // 20 dtk: deteksi pertama di HP murah (mis. Samsung A05) ikut menyiapkan WebGL, jadi lebih lama
+      new Promise((_, rej) => setTimeout(() => rej(new Error('Pengenalan wajah terlalu lama. Coba lagi.')), 20000)),
     ]);
+    // SSD juga menangkap wajah kecil di latar (orang lewat); yang dihitung hanya wajah seukuran wajah terdekat
+    const maxW = Math.max(0, ...all.map(f => f.detection.box.width));
+    const found = all.filter(f => f.detection.box.width >= maxW * 0.6);
     if (found.length !== 1) throw new Error(found.length ? 'Terdeteksi lebih dari satu wajah. Pastikan hanya Anda di kamera.' : 'Wajah tidak terdeteksi. Dekatkan wajah & pastikan cahaya cukup.');
 
     const fd = new FormData();
