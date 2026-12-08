@@ -61,7 +61,8 @@ function _getShift(pin) {
 }
 
 function _avatarColor(name) {
-  const colors = ['#6366f1','#8b5cf6','#ec4899','#f43f5e','#14b8a6','#06b6d4','#3b82f6','#84cc16','#f97316','#a855f7'];
+  // nuansa -700: teks inisial putih tetap ≥ 4,5:1
+  const colors = ['#4338ca','#6d28d9','#be185d','#be123c','#0f766e','#0e7490','#1d4ed8','#4d7c0f','#c2410c','#7e22ce'];
   let h = 0;
   for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
   return colors[Math.abs(h) % colors.length];
@@ -103,8 +104,8 @@ function _renderDonut(hadirTotal, terlambat, alpha, total, pctHadir) {
     cumFrac += frac;
   });
   svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1e293b" stroke-width="14"/>${paths}
-    <text x="${cx}" y="${cy-8}" text-anchor="middle" fill="#f1f5f9" font-size="22" font-weight="700" font-family="IBM Plex Sans,sans-serif">${pctHadir}%</text>
-    <text x="${cx}" y="${cy+10}" text-anchor="middle" fill="#64748b" font-size="10" font-family="IBM Plex Sans,sans-serif">hadir</text>`;
+    <text x="${cx}" y="${cy-8}" text-anchor="middle" fill="#f1f5f9" font-size="22" font-weight="700" font-family="Montserrat,sans-serif">${pctHadir}%</text>
+    <text x="${cx}" y="${cy+10}" text-anchor="middle" fill="#A8A29E" font-size="11" font-family="Montserrat,sans-serif">hadir</text>`;
 }
 
 // ── TAB HARIAN ──────────────────────────────────────────────────────────────
@@ -309,7 +310,7 @@ function _renderBulanan(data, yr, mo, filterPin) {
 
   tbody.innerHTML = list.map(emp => {
     const s = _calcMonth(emp.pin, emp.rows, yr, mo);
-    const istColor = s.selisihIst == null ? '#64748b' : s.selisihIst > 0 ? '#ef4444' : s.selisihIst < 0 ? '#3b82f6' : '#10b981';
+    const istColor = s.selisihIst == null ? '#A8A29E' : s.selisihIst > 0 ? '#ef4444' : s.selisihIst < 0 ? '#3b82f6' : '#10b981';
     const istTxt   = s.selisihIst == null ? '-' : s.selisihIst === 0 ? 'tepat' : (s.selisihIst > 0 ? `+${s.selisihIst}m` : `${s.selisihIst}m`);
     return `<tr>
       <td>${escHtml(emp.nama)}</td>
@@ -378,7 +379,7 @@ function _renderTahunan(data, tahun, filterPin) {
       const color = s.alpha > 3 ? '#ef4444' : s.alpha > 0 ? '#f59e0b' : '#10b981';
       return `<td class="dash-tc" style="font-size:11px">
         <span style="color:${color};font-weight:600">${s.hadir}</span>
-        <br><span style="color:#64748b;font-size:9px">${s.alpha}α</span>
+        <br><span style="color:#A8A29E;font-size:11px">${s.alpha}α</span>
       </td>`;
     }).join('');
     return `<tr>
