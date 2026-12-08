@@ -982,6 +982,9 @@
   }
   .face-msg { min-height: 2.6em; margin: 12px 0 4px; font-size: 13px; color: var(--text-muted); }
   .face-msg.err { color: var(--danger); }
+  .face-progress { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .face-progress[hidden] { display: none; }
+  .face-progress progress { flex: 1; height: 6px; accent-color: var(--accent); }
   .face-gps { display: none; margin: 0 0 10px; font-size: 12px; color: var(--text-muted); }
   .face-gps.show { display: block; }
   .face-actions { display: flex; gap: 8px; }

@@ -12,6 +12,9 @@ let libPromise = null;
 let stream = null;
 let gpsPromise = null;
 let starting = false;
+let libStage = 'unduh'; // unduh → siapkan → siap
+let progTimer = null;
+let progTick = null;
 
 // ─────────────── KARYAWAN ───────────────
 
@@ -45,6 +48,7 @@ function ensureModal() {
         </div>
       </div>
       <p class="face-msg" id="face-msg" aria-live="polite"></p>
+      <div class="face-progress" id="face-progress" hidden><progress aria-label="Sedang memproses"></progress><span id="face-secs" aria-hidden="true"></span></div>
       <p class="face-gps" id="face-gps"></p>
       <p class="face-note" id="face-note" hidden>Foto absen disimpan 2 bulan untuk audit.</p>
       <div class="face-actions">
@@ -56,6 +60,7 @@ function ensureModal() {
 }
 
 function msg(text, isErr) {
+  busy(null);
   const el = document.getElementById('face-msg');
   el.textContent = text;
   el.classList.toggle('err', !!isErr);
@@ -104,18 +109,60 @@ export async function openFaceScan() {
 function loadFaceApi() {
   if (!libPromise) {
     const p = (async () => {
+      libStage = 'unduh';
       const mod = await import('@vladmandic/face-api');
       await Promise.all([
         mod.nets.ssdMobilenetv1.loadFromUri('/models/face'),
         mod.nets.faceLandmark68Net.loadFromUri('/models/face'),
         mod.nets.faceRecognitionNet.loadFromUri('/models/face'),
       ]);
+      // Pemanasan: proses pertama menyiapkan GPU (WebGL) dan bisa 5x lebih lama dari berikutnya.
+      // Dikerjakan di sini (ada indikator progres) supaya tidak terjadi saat tombol ditekan.
+      libStage = 'siapkan';
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      await repaint();
+      await mod.nets.ssdMobilenetv1.locateFaces(c, new mod.SsdMobilenetv1Options());
+      await repaint();
+      await mod.nets.faceLandmark68Net.detectLandmarks(c);
+      await repaint();
+      await mod.nets.faceRecognitionNet.computeFaceDescriptor(c);
+      libStage = 'siap';
       return mod;
     })();
     libPromise = p;
     p.catch(() => { if (libPromise === p) libPromise = null; });
   }
   return libPromise;
+}
+
+// Tiap langkah pemanasan memblokir layar beberapa detik; perbarui teks lalu beri browser kesempatan menggambar.
+// setTimeout 100 ms: requestAnimationFrame tidak jalan saat tab di latar belakang.
+function repaint() {
+  progTick?.();
+  return new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
+}
+
+/** Bar progres + teks langkah + hitungan detik; null = selesai. msg() juga menghentikannya. */
+function busy(textFn) {
+  clearInterval(progTimer);
+  progTimer = progTick = null;
+  const bar = document.getElementById('face-progress');
+  if (bar) bar.hidden = !textFn;
+  if (!textFn) return;
+  const el = document.getElementById('face-msg');
+  const secs = document.getElementById('face-secs');
+  el.classList.remove('err');
+  const t0 = Date.now();
+  const tick = () => {
+    const t = textFn();
+    if (el.textContent !== t) el.textContent = t; // teks hanya diganti saat langkah berganti, supaya pembaca layar tidak bicara tiap detik
+    const s = Math.round((Date.now() - t0) / 1000);
+    secs.textContent = s >= 3 ? `${s} dtk` : '';
+  };
+  tick();
+  progTick = tick;
+  progTimer = setInterval(tick, 1000);
 }
 
 async function startCamera() {
@@ -140,7 +187,7 @@ async function startCamera() {
       );
     }
 
-    msg('Menyiapkan kamera…');
+    busy(() => 'Langkah 1 dari 3: membuka kamera…');
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
     } catch (e) {
@@ -152,7 +199,9 @@ async function startCamera() {
     setStage(true);
 
     if (!faceapi) {
-      msg('Menyiapkan pengenal wajah…');
+      busy(() => libStage === 'unduh'
+        ? 'Langkah 2 dari 3: mengunduh pengenal wajah (±12 MB, sekali saja)…'
+        : 'Langkah 3 dari 3: menyiapkan pengenal wajah…');
       try {
         faceapi = await lib;
       } catch (e) {
@@ -171,6 +220,7 @@ async function startCamera() {
 }
 
 export function closeFaceScan() {
+  busy(null);
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   setStage(false);
@@ -191,11 +241,11 @@ export async function captureFace() {
   if (!faceapi) return;
   const video = document.getElementById('face-video');
   setBtn('Memproses…', false);
+  busy(() => 'Memproses wajah…');
   try {
     const all = await Promise.race([
       faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors(),
-      // 20 dtk: deteksi pertama di HP murah (mis. Samsung A05) ikut menyiapkan WebGL, jadi lebih lama
-      new Promise((_, rej) => setTimeout(() => rej(new Error('Pengenalan wajah terlalu lama. Coba lagi.')), 20000)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error(`Pengenalan wajah terlalu lama. Coba lagi. (kode: ${faceapi.tf.getBackend()})`)), 20000)),
     ]);
     // SSD juga menangkap wajah kecil di latar (orang lewat); yang dihitung hanya wajah seukuran wajah terdekat
     const maxW = Math.max(0, ...all.map(f => f.detection.box.width));
@@ -207,13 +257,14 @@ export async function captureFace() {
     fd.append('foto', await snapshot(video), 'foto.jpg');
 
     if (faceStatus.enrolled) {
-      msg('Mengambil lokasi GPS…');
+      busy(() => 'Mengambil lokasi GPS…');
       const c = await (gpsPromise || getGps()).catch(() => getGps()); // GPS awal gagal/kedaluwarsa → coba lagi
       gpsPromise = null;
       fd.append('lat', c.latitude);
       fd.append('lng', c.longitude);
       fd.append('accuracy', c.accuracy);
     }
+    busy(() => faceStatus.enrolled ? 'Mengirim absen…' : 'Menyimpan data wajah…');
 
     const res = await fetch(faceStatus.enrolled ? '/api/face/scan' : '/api/face/enroll', {
       method: 'POST', headers: { Accept: 'application/json', ...authHeaders() }, body: fd,
