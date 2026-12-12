@@ -68,7 +68,7 @@ Aturan klasifikasi di `getAttLogGrouped`:
 **6. Absen wajah plus GPS (pilot)**
 `initFaceScan[face.js] -> GET /api/face/status -> FaceScanController[status] (cek whitelist settings.face_scan.pins) -> tombol Absen Wajah`
 `openFaceScan -> startCamera (getUserMedia, muat face-api dan model /models/face, ambil GPS) -> [sudah terdaftar] autoScan (deteksi SSD tiap ~0,5 dtk, 3x berturut-turut satu wajah cukup besar -> captureFace(true); maks 40 dtk dan 2 percobaan kirim, lalu tombol manual) -> captureFace (satu wajah, descriptor 128 angka dihitung di browser + foto) -> POST /api/face/enroll (sekali) | /api/face/scan (throttle 10/mnt) -> FaceScanController[enroll | scan]`
-`scan`: jarak euclidean terhadap descriptor tersimpan lebih kecil dari ambang (default 0.5) -> akurasi GPS maksimal 100 m -> `nearest` (haversine) di dalam `radius_m` lokasi -> insert `att_log` (sn=`FACE`, jam server) -> foto ke `storage/app/private/face/scan/Y-m-d/`.
+`scan`: tolak (409) bila PIN sudah punya scan `FACE` dalam 60 detik terakhir -> jarak euclidean terhadap descriptor tersimpan lebih kecil dari ambang (default 0.5) -> akurasi GPS maksimal 100 m -> `nearest` (haversine) di dalam `radius_m` lokasi -> insert `att_log` (sn=`FACE`, jam server) -> foto ke `storage/app/private/face/scan/Y-m-d/`.
 Foto dihapus otomatis setelah 2 bulan oleh scheduler `face:prune-foto` (01:00). Admin: `initFaceAdmin -> faceSaveSettings -> POST /api/settings`, `faceResetEnroll -> DELETE /api/face/{pin}/enroll`, foto audit via `GET /api/face/foto`.
 
 **7. Pengaturan dan override**

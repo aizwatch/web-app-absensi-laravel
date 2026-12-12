@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Validator;
 class FaceScanController extends Controller
 {
     private const MAX_GPS_ACCURACY_M = 100;
+    private const MIN_INTERVAL_S = 60;
 
     /** GET /api/face/status — tombol & alur di SPA */
     public function status(Request $request)
@@ -55,6 +56,12 @@ class FaceScanController extends Controller
             'lng'      => 'required|numeric|between:-180,180',
             'accuracy' => 'required|numeric|min:0',
         ])) return $err;
+
+        // scan ganda (auto-scan + tombol, atau ketuk dua kali): satu absen wajah per PIN per menit
+        // ponytail: cek-lalu-insert tanpa lock, dua request persis bersamaan masih bisa lolos; AbsensiService tetap menyatukan scan <5 menit
+        $terakhir = DB::table('att_log')->where('pin', $pin)->where('sn', 'FACE')
+            ->where('scan_date', '>', now()->subSeconds(self::MIN_INTERVAL_S)->format('Y-m-d H:i:s'))->max('scan_date');
+        if ($terakhir) return $this->fail('Absen sudah tercatat '.(int) now()->diffInSeconds($terakhir, true).' detik lalu. Tunggu sebentar bila ingin absen lagi.', 409);
 
         $stored = DB::table('pegawai')->where('pegawai_pin', $pin)->value('face_descriptor');
         if (! $stored) return $this->fail('Wajah belum didaftarkan', 409);
