@@ -266,7 +266,7 @@ async function autoScan(gen) {
       const all = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }));
       console.debug('[face] deteksi', Math.round(performance.now() - t), 'ms');
       if (!alive()) return;
-      const found = mainFaces(all);
+      const found = mainFaces(all.map(detection => ({ detection }))); // tanpa landmark hasilnya FaceDetection[] polos
       stable = found.length === 1 && found[0].detection.box.width >= video.videoWidth * AUTO_MIN_FACE ? stable + 1 : 0;
       if (stable < AUTO_STABLE) continue;
 
@@ -276,7 +276,7 @@ async function autoScan(gen) {
       await sleep(2500); // beri waktu membaca pesan penolakan sebelum mencoba lagi
     }
   } catch (e) {
-    console.debug('[face] auto-scan berhenti', e);
+    console.error('[face] auto-scan berhenti', e);
   }
   if (alive() && !capturing && tries === 0) { // tries > 0: pesan penolakan server dibiarkan terbaca
     msg('Wajah belum terbaca otomatis. Tekan tombol untuk absen.', true);
