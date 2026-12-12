@@ -16,6 +16,15 @@ let camGen = 0; // naik tiap kamera dibuka/ditutup; hasil getUserMedia lama yang
 let libStage = 'unduh'; // unduh → siapkan → siap
 let progTimer = null;
 let progTick = null;
+let capturing = false; // satu pengiriman pada satu waktu (tombol manual vs auto-scan)
+let autoId = 0; // naik tiap auto-scan dimulai/dibatalkan; loop lama berhenti sendiri
+
+// Auto-scan: wajah terbaca stabil → kirim sendiri. Tombol manual tetap ada sebagai cadangan.
+const AUTO_EVERY_MS = 500;   // jeda antar deteksi (di luar waktu deteksi, jadi HP lambat otomatis lebih jarang)
+const AUTO_STABLE = 3;       // deteksi berturut-turut dengan satu wajah cukup besar
+const AUTO_MIN_FACE = 0.25;  // lebar wajah minimal terhadap lebar video
+const AUTO_MAX_MS = 40000;   // lewat ini berhenti, karyawan tekan tombol
+const AUTO_MAX_TRIES = 2;    // percobaan kirim otomatis; setelahnya manual (server membatasi 10/menit)
 
 // ─────────────── KARYAWAN ───────────────
 
@@ -108,7 +117,7 @@ export async function openFaceScan() {
   document.getElementById('face-note').hidden = !faceStatus.enrolled;
   document.getElementById('modal-face').classList.add('open');
   msg(faceStatus.enrolled
-    ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup.'
+    ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup. Absen otomatis begitu wajah terbaca.'
     : 'Pendaftaran hanya sekali. Lepas masker/kacamata gelap, hadap lurus ke kamera.');
   await startCamera();
 }
@@ -224,11 +233,54 @@ async function startCamera() {
       if (gen !== camGen) return;
     }
     msg(faceStatus.enrolled
-      ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup.'
+      ? 'Hadapkan wajah ke kamera, pastikan cahaya cukup. Absen otomatis begitu wajah terbaca.'
       : 'Pendaftaran hanya sekali. Lepas masker/kacamata gelap, hadap lurus ke kamera.');
     setBtn(readyLabel(), true);
+    if (faceStatus.enrolled) autoScan(gen);
   } finally {
     if (gen === camGen) starting = false;
+  }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** SSD juga menangkap wajah kecil di latar (orang lewat); yang dihitung hanya wajah seukuran wajah terdekat. */
+function mainFaces(all) {
+  const maxW = Math.max(0, ...all.map(f => f.detection.box.width));
+  return all.filter(f => f.detection.box.width >= maxW * 0.6);
+}
+
+/** Deteksi ringan (tanpa landmark/descriptor) berulang; setelah wajah stabil, panggil captureFace sekali. */
+async function autoScan(gen) {
+  const id = ++autoId;
+  const alive = () => id === autoId && gen === camGen;
+  const video = document.getElementById('face-video');
+  const t0 = Date.now();
+  let stable = 0, tries = 0;
+  try {
+    while (alive() && Date.now() - t0 < AUTO_MAX_MS) {
+      await sleep(AUTO_EVERY_MS);
+      if (!alive()) return;
+      if (capturing || !video.videoWidth || video.readyState < 2) continue;
+      const t = performance.now();
+      const all = await faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }));
+      console.debug('[face] deteksi', Math.round(performance.now() - t), 'ms');
+      if (!alive()) return;
+      const found = mainFaces(all);
+      stable = found.length === 1 && found[0].detection.box.width >= video.videoWidth * AUTO_MIN_FACE ? stable + 1 : 0;
+      if (stable < AUTO_STABLE) continue;
+
+      stable = 0;
+      if (await captureFace(true) === true || !alive()) return;
+      if (++tries >= AUTO_MAX_TRIES) break;
+      await sleep(2500); // beri waktu membaca pesan penolakan sebelum mencoba lagi
+    }
+  } catch (e) {
+    console.debug('[face] auto-scan berhenti', e);
+  }
+  if (alive() && !capturing && tries === 0) { // tries > 0: pesan penolakan server dibiarkan terbaca
+    msg('Wajah belum terbaca otomatis. Tekan tombol untuk absen.', true);
+    setBtn(readyLabel(), true);
   }
 }
 
@@ -257,9 +309,12 @@ function snapshot(video) {
   return new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
 }
 
-export async function captureFace() {
+/** Dipanggil tombol (manual) atau autoScan(true). Hasil: true bila berhasil, false bila gagal. */
+export async function captureFace(auto = false) {
   if (!stream) return startCamera();
-  if (!faceapi) return;
+  if (!faceapi || capturing) return;
+  if (auto !== true) autoId++; // tombol ditekan: batalkan auto-scan
+  capturing = true;
   const video = document.getElementById('face-video');
   setBtn('Memproses…', false);
   busy(() => 'Memproses wajah…');
@@ -268,9 +323,7 @@ export async function captureFace() {
       faceapi.detectAllFaces(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors(),
       new Promise((_, rej) => setTimeout(() => rej(new Error(`Pengenalan wajah terlalu lama. Coba lagi. (kode: ${faceapi.tf.getBackend()})`)), 20000)),
     ]);
-    // SSD juga menangkap wajah kecil di latar (orang lewat); yang dihitung hanya wajah seukuran wajah terdekat
-    const maxW = Math.max(0, ...all.map(f => f.detection.box.width));
-    const found = all.filter(f => f.detection.box.width >= maxW * 0.6);
+    const found = mainFaces(all);
     if (found.length !== 1) throw new Error(found.length ? 'Terdeteksi lebih dari satu wajah. Pastikan hanya Anda di kamera.' : 'Wajah tidak terdeteksi. Dekatkan wajah & pastikan cahaya cukup.');
 
     const fd = new FormData();
@@ -306,9 +359,13 @@ export async function captureFace() {
     showToast('Absen berhasil', json.message);
     closeFaceScan();
     if (state.selectedEmployee) loadPersonalAbsensi();
+    return true;
   } catch (e) {
     msg(e.message, true);
     setBtn('Coba Lagi', true);
+    return false;
+  } finally {
+    capturing = false;
   }
 }
 
