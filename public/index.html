@@ -955,6 +955,25 @@
   </div>
     </div>
   </div>
+  <!-- Harus di dalam #modal-admin: elemen di luar modal yang terbuka dibuat inert (main.js _syncInert) -->
+  <div id="ov-picker-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;width:360px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span style="font-weight:600;font-size:15px">Pilih Karyawan</span>
+      <button class="modal-close" aria-label="Tutup" onclick="closeOvKaryawanPicker()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1">×</button>
+    </div>
+    <input type="text" id="ov-picker-search" placeholder="Cari nama atau PIN..." oninput="filterOvPicker()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);outline:none;margin-bottom:10px;width:100%;box-sizing:border-box" />
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerSelectAll()">Pilih Semua</button>
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerClearAll()">Hapus Semua</button>
+    </div>
+    <div id="ov-picker-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px"></div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-ghost" onclick="closeOvKaryawanPicker()">Batal</button>
+      <button type="button" class="btn btn-primary" onclick="confirmOvKaryawanPicker()">Pilih</button>
+    </div>
+  </div>
+</div>
 </div>
 
 <div class="modal-overlay" id="modal-settings">
@@ -1047,25 +1066,6 @@
       <button class="btn btn-ghost" onclick="closeSettingsModal()">Tutup</button>
     </div>
   </div>
-  <!-- Harus di dalam #modal-settings: elemen di luar modal yang terbuka dibuat inert (main.js _syncInert) -->
-  <div id="ov-picker-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;width:360px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.5)">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <span style="font-weight:600;font-size:15px">Pilih Karyawan</span>
-      <button class="modal-close" aria-label="Tutup" onclick="closeOvKaryawanPicker()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1">×</button>
-    </div>
-    <input type="text" id="ov-picker-search" placeholder="Cari nama atau PIN..." oninput="filterOvPicker()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);outline:none;margin-bottom:10px;width:100%;box-sizing:border-box" />
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerSelectAll()">Pilih Semua</button>
-      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerClearAll()">Hapus Semua</button>
-    </div>
-    <div id="ov-picker-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px"></div>
-    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
-      <button type="button" class="btn btn-ghost" onclick="closeOvKaryawanPicker()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="confirmOvKaryawanPicker()">Pilih</button>
-    </div>
-  </div>
-</div>
 </div>
 
 <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Navigasi utama">
