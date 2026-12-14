@@ -139,8 +139,7 @@ function localDateStr(offsetHari) {
 export function initAbsensiMandiri() {
   const today = localDateStr(0);
   const tglEl = document.getElementById('am-tanggal');
-  tglEl.min = localDateStr(-1); // maks H+1 dari tanggal kejadian
-  if (!tglEl.value || tglEl.value < tglEl.min) tglEl.value = today;
+  if (!tglEl.value) tglEl.value = today;
   const isAdmin = state.authUser?.role==='admin';
   document.getElementById('am-admin-panel').style.display = isAdmin ? '' : 'none';
   loadMyRequests();
@@ -183,7 +182,8 @@ export function submitAbsensiMandiri() {
   const fileEl   = document.getElementById('am-attachment');
   const noJam    = tipe==='sakit'||tipe==='ganti_shift';
   if (!tanggal) { errEl.textContent='Tanggal wajib diisi.'; errEl.classList.add('show'); return; }
-  if (tanggal < localDateStr(-1)) { errEl.textContent='Absensi mandiri hanya bisa diisi paling lambat 1 hari setelah tanggal kejadian.'; errEl.classList.add('show'); return; }
+  const minTgl = document.getElementById('am-tanggal').min; // dari server (/mine)
+  if (minTgl && tanggal < minTgl) { errEl.textContent='Batas pengisian 2 hari kerja sudah lewat. Minta admin mengisikan.'; errEl.classList.add('show'); return; }
   if (!noJam&&!jam) { errEl.textContent='Jam wajib diisi.'; errEl.classList.add('show'); return; }
   if (tipe==='ganti_shift'&&!document.getElementById('am-shift-id').value) { errEl.textContent='Pilih shift pengganti.'; errEl.classList.add('show'); return; }
   // Lampiran wajib untuk semua tipe kecuali 'lupa'
@@ -290,6 +290,8 @@ export async function loadMyRequests() {
     const res  = await fetch('/api/absensi-mandiri/mine', { headers:authHeaders() });
     const json = await res.json();
     const data = json.data||[];
+    const tglEl = document.getElementById('am-tanggal');
+    if (json.min_tanggal) tglEl.min = json.min_tanggal;
     if (!data.length) { el.innerHTML='<div style="color:var(--text-muted);padding:12px 0">Belum ada permintaan.</div>'; return; }
     el.innerHTML = data.map(r=>`
       <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface2)">

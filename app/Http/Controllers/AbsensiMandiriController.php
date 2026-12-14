@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\SettingsManager;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +25,9 @@ class AbsensiMandiriController extends Controller
 
     /** Kuota tipe 'lupa' (approved) per karyawan, lifetime. Sumber tunggal untuk enforcement + tampilan. */
     public const LUPA_QUOTA = 3;
+
+    /** Karyawan boleh mengisi sampai sekian hari kerja setelah tanggal kejadian. */
+    private const BATAS_HARI_KERJA = 2;
 
     /** POST /api/absensi-mandiri — karyawan submit request */
     public function store(Request $request)
@@ -70,9 +74,10 @@ class AbsensiMandiriController extends Controller
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
             return response()->json(['success' => false, 'message' => 'Format tanggal tidak valid'], 422);
         }
-        // Absensi mandiri paling lambat H+1 dari tanggal kejadian (tanggal ke depan boleh)
-        if ($tanggal < now()->subDay()->toDateString()) {
-            return response()->json(['success' => false, 'message' => 'Absensi mandiri hanya bisa diisi paling lambat 1 hari setelah tanggal kejadian'], 422);
+        // Paling lambat 2 hari kerja setelah tanggal kejadian (tanggal ke depan boleh)
+        $batas = $this->batasIsi($pin, $tanggal);
+        if (now()->toDateString() > $batas) {
+            return response()->json(['success' => false, 'message' => "Batas pengisian tanggal {$tanggal} sudah lewat (maks. " . self::BATAS_HARI_KERJA . " hari kerja, s/d {$batas}). Minta admin mengisikan."], 422);
         }
 
         // customer_visit/lupa: Scan 2 (di catatan sebagai ||jam2=HH:MM) tidak boleh sama dengan Scan 1
@@ -143,13 +148,19 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => true, 'data' => []]);
         }
 
+        // Tanggal paling awal yang masih boleh diisi; dipakai form, supaya aturannya cuma ada di server.
+        $minTanggal = now()->toDateString();
+        while ($this->batasIsi($pin, $kemarin = date('Y-m-d', strtotime("$minTanggal -1 day"))) >= now()->toDateString()) {
+            $minTanggal = $kemarin;
+        }
+
         $rows = DB::table('absensi_mandiri')
             ->where('pegawai_pin', $pin)
             ->orderBy('tanggal', 'desc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        return response()->json(['success' => true, 'data' => $this->formatRows($rows)]);
+        return response()->json(['success' => true, 'data' => $this->formatRows($rows), 'min_tanggal' => $minTanggal]);
     }
 
     /** GET /api/absensi-mandiri — semua request (admin) */
@@ -341,6 +352,28 @@ class AbsensiMandiriController extends Controller
     }
 
     // ── helpers ──
+
+    /** Tanggal terakhir pengisian: hari kerja ke-2 setelah kejadian, menurut shift karyawan dan Hari Libur. */
+    private function batasIsi(string $pin, string $tanggal): string
+    {
+        $shifts    = SettingsManager::get('shifts', []);
+        $shiftId   = SettingsManager::get('employee_shifts', [])[$pin] ?? 'normal';
+        $shift     = collect($shifts)->firstWhere('id', $shiftId) ?? $shifts[0] ?? null;
+        $hariKerja = ($shift['hari_kerja'] ?? null) ?: [1, 2, 3, 4, 5, 6];
+        $libur     = array_column(SettingsManager::get('holidays', []), 'tanggal', 'tanggal');
+
+        $hari = Carbon::parse($tanggal);
+        // ponytail: dibatasi 60 langkah agar shift/libur yang salah isi tidak membuat loop tak berujung
+        for ($sisa = self::BATAS_HARI_KERJA, $i = 0; $sisa > 0 && $i < 60; $i++) {
+            $hari->addDay();
+            if (in_array($hari->dayOfWeek, $hariKerja) && ! isset($libur[$hari->toDateString()])) {
+                $sisa--;
+            }
+        }
+
+        return $hari->toDateString();
+    }
+
 
     private function applyEffect(object $row, string $approvedBy): void
     {
