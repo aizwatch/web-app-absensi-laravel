@@ -57,13 +57,17 @@ Aturan klasifikasi di `getAttLogGrouped`:
 - Override `ganti_shift` mengganti shift hari itu; override lain mengubah `jam_pulang`. `scan_notes` tanpa att_log ditambahkan sebagai baris virtual.
 
 **5. Absensi mandiri (pengajuan dan persetujuan)**
-`submitAbsensiMandiri[absensi-mandiri.js] -> modal konfirmasi password -> submitAmConfirmed -> POST /api/absensi-mandiri (FormData) -> AbsensiMandiriController[store] (cek password, maksimal H+1, kuota "lupa" 3x seumur hidup, lampiran wajib kecuali lupa, simpan ke public/attachments) -> absensi_mandiri status=pending`
+`submitAbsensiMandiri[absensi-mandiri.js] -> modal konfirmasi password -> submitAmConfirmed -> POST /api/absensi-mandiri (FormData) -> AbsensiMandiriController[store] (cek password, batas 2 hari kerja setelah kejadian menurut `hari_kerja` shift dan `holidays` lewat `batasIsi`, kuota "lupa" 3x seumur hidup, lampiran wajib kecuali lupa, simpan ke public/attachments) -> absensi_mandiri status=pending`
 `Admin loadAdminRequests -> GET /api/absensi-mandiri[adminList] -> adminActionMandiri -> POST {id}/approve -> AbsensiMandiriController[approve] (transaksi, update bersyarat anti klik ganda) -> applyEffect[tipe]`:
 - `lembur, izin, meeting, customer_visit, lupa`: insert scan ke `att_log` (sn=`MANUAL`) plus catatan di `scan_notes`.
 - `sakit`: hanya `scan_notes`.
 - `ganti_shift`, `setengah_hari_pagi`, `setengah_hari_siang`: tulis `daily_overrides` (setengah hari pagi pulang 12:00, siang tetap 17:00 dengan catatan).
 - Simpan lewat `SettingsManager::save` ke `settings.json`.
-`reject` menolak. `revoke -> undoEffect` membatalkan efek dan mengembalikan status ke pending.
+`reject` menolak. `revoke -> undoEffect` membatalkan efek dan mengembalikan status ke pending (tombol "Batalkan").
+
+Admin (form yang sama, dropdown "Karyawan" atau tombol "Edit"):
+- `POST /api/absensi-mandiri/admin -> [adminStore]`: isi atas nama karyawan, maks. 31 hari ke belakang, password admin, catatan wajib, lampiran opsional, kuota "lupa" tetap berlaku, langsung `approved` + `applyEffect`, pengisi di `diisi_oleh`.
+- `POST /api/absensi-mandiri/{id}/edit -> [update]`: pending/approved, semua field kecuali karyawan, maks. 31 hari. Bila approved: `undoEffect` lalu `applyEffect` dalam transaksi; gagal = `att_log` di-rollback dan `scan_notes`/`daily_overrides` dipulihkan. Jejak (waktu, pelaku, lama → baru) di `riwayat_edit`.
 
 **6. Absen wajah plus GPS (pilot)**
 `initFaceScan[face.js] -> GET /api/face/status -> FaceScanController[status] (cek whitelist settings.face_scan.pins) -> tombol Absen Wajah`
@@ -96,7 +100,7 @@ app/                                   (root repo)
 ├─ config/                app, auth, cache, database, filesystems, logging, mail, queue, sanctum, services, session
 ├─ database/
 │  ├─ factories/ UserFactory.php
-│  ├─ migrations/         13 file (users, cache, jobs, token, auth pegawai, absensi_mandiri, enum tipe, departemen, face_descriptor)
+│  ├─ migrations/         15 file (users, cache, jobs, token, auth pegawai, absensi_mandiri, enum tipe, departemen, face_descriptor)
 │  └─ seeders/            DatabaseSeeder.php (admin awal)
 ├─ public/
 │  ├─ index.html          SPA utama (1317 baris, markup semua tab dan modal)
@@ -133,7 +137,7 @@ Bukan bagian aplikasi: `.claude/` (skill dan agen AI), `.impeccable/`, `anti-slo
 - `app/Services/AbsensiService.php`: `getAttLogGrouped, getAttLogGroupedToday, getActiveOverride`. Mengubah scan mentah menjadi baris harian (masuk, istirahat, pulang, durasi).
 - `app/Services/SettingsManager.php`: `load, all, get, set, save, public`. Penyimpan konfigurasi bisnis di `storage/app/settings.json` dengan nilai bawaan.
 - `app/Http/Controllers/AbsensiController.php`: `hariIni, filter, karyawan, bermasalah`. Endpoint baca absensi dan deteksi data bermasalah.
-- `app/Http/Controllers/AbsensiMandiriController.php`: `store, myRequests, adminList, approve, reject, revoke, attachment` (+ privat `applyEffect, undoEffect`). Alur pengajuan, persetujuan, dan efeknya ke att_log dan settings. Konstanta `LUPA_QUOTA = 3`.
+- `app/Http/Controllers/AbsensiMandiriController.php`: `store, adminStore, update, myRequests, adminList, approve, reject, revoke, attachment` (+ privat `applyEffect, undoEffect`). Alur pengajuan, persetujuan, dan efeknya ke att_log dan settings. Konstanta `LUPA_QUOTA = 3`.
 - `app/Http/Controllers/AttLogController.php`: `raw, store, update, destroy`. CRUD scan manual (sn `MANUAL`) oleh admin.
 - `app/Http/Controllers/PegawaiController.php`: `index, store, update, destroy, profil, updateProfil, uploadFoto, deleteFoto, uploadCutout, deleteCutout, exportFoto`. Data karyawan, foto, dan pemakaian kuota "lupa".
 - `app/Http/Controllers/SettingsController.php`: `index, store, uploadIdCard` (+ privat `syncPulangAwalScans`). Baca dan tulis pengaturan.
@@ -154,7 +158,7 @@ Bukan bagian aplikasi: `.claude/` (skill dan agen AI), `.impeccable/`, `anti-slo
 - `table.js`: `pollAbsensi, renderTable, updateStats, loadPersonalAbsensi, renderPersonalTable, changeMonth`. Tab Live dan Absensi Saya.
 - `picker.js`: `initPicker, showPicker, selectEmployee, updatePersonalMeta`. Pemilih karyawan (admin).
 - `filter.js`: `applyFilter, renderFilterTable, exportFilter, applyBermasalah, renderBermasalah`. Tab Filter dan data bermasalah.
-- `absensi-mandiri.js`: `submitAbsensiMandiri, submitAmConfirmed, loadMyRequests, loadAdminRequests, adminActionMandiri, revokeAndEditMandiri, updatePendingBadge`. Tab Mandiri.
+- `absensi-mandiri.js`: `submitAbsensiMandiri, submitAmConfirmed, loadMyRequests, loadAdminRequests, adminActionMandiri, editMandiri, batalEditMandiri, applyAmMode, revokeAndEditMandiri, updatePendingBadge`. Tab Mandiri.
 - `face.js`: `initFaceScan, openFaceScan, closeFaceScan, captureFace (+ internal autoScan, mainFaces), initFaceAdmin, faceSaveSettings, faceResetEnroll`. Absen wajah karyawan dan panel admin.
 - `admin.js`: `openAdminModal, showAdminSection, adminLoadScans, adminLoadPegawai, runBackfill, runSetTime, openProfilModal, uploadFoto, exportFotoZip, userChangePassword, devUser*`. Menu admin dan akun.
 - `settings.js`: `loadAppSettings, saveSettings, renderShiftsTable, assignShift, addHoliday, addOverride, renderDepartmentsCard`. Pengaturan shift, libur, override, departemen (chunk `admin-pages`).
@@ -189,7 +193,7 @@ Bukan bagian aplikasi: `.claude/` (skill dan agen AI), `.impeccable/`, `anti-slo
 - `att_log`: `sn` (cloud_id mesin, `FACE`, atau `MANUAL`), `scan_date`, `pin`, `verifymode`, `inoutmode`, `att_id`. Kunci unik `sn+scan_date+pin` (dari komentar kode).
 - `pegawai`: `pegawai_pin` (kunci bisnis), `pegawai_nama`, `pegawai_status` (1 aktif), `pegawai_departemen`; kolom tambahan migration: `password`, `auth_token`, `must_change_password`, `role`, `face_descriptor` (JSON 128 angka).
 - `users`: admin mandiri, `username`, `role`, `pegawai_pin`, `auth_token`, `must_change_password`.
-- `absensi_mandiri`: `pegawai_pin`, `tanggal`, `jam`, `tipe` (lembur, izin, meeting, setengah_hari_pagi, setengah_hari_siang, customer_visit, lupa, sakit, ganti_shift), `catatan`, `attachment`, `status` (pending, approved, rejected), `reviewed_by`, `reviewed_at`, `review_catatan`.
+- `absensi_mandiri`: `pegawai_pin`, `tanggal`, `jam`, `tipe` (lembur, izin, meeting, setengah_hari_pagi, setengah_hari_siang, customer_visit, lupa, sakit, ganti_shift), `catatan`, `attachment`, `status` (pending, approved, rejected), `reviewed_by`, `reviewed_at`, `review_catatan`, `diisi_oleh`, `riwayat_edit`.
 - Relasi: `att_log.pin` = `pegawai.pegawai_pin` (join dengan CAST ke CHAR); `absensi_mandiri.pegawai_pin` = `pegawai.pegawai_pin`; `users.pegawai_pin` opsional ke `pegawai`.
 - Isi `settings.json`: `pin, ist_window_*, shifts, employee_shifts, holidays, daily_overrides, scan_notes, departments, face_scan{pins,locations,threshold}, idcard`.
 

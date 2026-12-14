@@ -99,7 +99,7 @@ npm run build
 - Use `DB::table()` for `pegawai` and `att_log` queries (no Eloquent model)
 - Manual scan records use `sn='MANUAL'` in att_log
 - App timezone is `Asia/Jakarta` (WIB); in the SPA never use `toISOString()` for "today" (UTC) — use `toLocaleDateString('sv-SE')`
-- Absensi mandiri can only be submitted for yesterday or later (max H+1); future dates are allowed
+- Absensi mandiri: employees may submit until the 2nd working day after the event (shift `hari_kerja` + `holidays`; `batasIsi()` in the controller, the SPA gets `min_tanggal` from `/mine`); future dates are allowed. Admin fill-on-behalf and edit are limited to 31 days back
 - Always use `escHtml()` when rendering user data in SPA innerHTML
 - After changing `resources/spa/`, run `npm run build:spa` and bump the `?v=` cache-buster on `app.js`/`app.css` in `public/index.html` (filenames are not hashed, browsers keep the old bundle otherwise)
 - Absensi mandiri approval uses `applyEffect()`/`undoEffect()` pattern for reversible side effects
