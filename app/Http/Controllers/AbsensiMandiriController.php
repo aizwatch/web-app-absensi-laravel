@@ -397,32 +397,29 @@ class AbsensiMandiriController extends Controller
             SettingsManager::save();
 
         } elseif ($row->tipe === 'ganti_shift') {
-            $overrides = SettingsManager::get('daily_overrides', []);
-            $overrides = array_values(array_filter($overrides, function ($o) use ($pin, $tanggal) {
-                if (($o['tanggal'] ?? '') !== $tanggal) return true;
-                if (($o['tipe'] ?? '') !== 'ganti_shift') return true;
-                $berlaku = $o['berlaku_untuk'] ?? [];
-                return ! (is_array($berlaku) && in_array((string)$pin, array_map('strval', $berlaku)));
-            }));
-            SettingsManager::set('daily_overrides', $overrides);
+            $this->hapusOverrideMandiri($pin, $tanggal, 'ganti_shift');
             SettingsManager::save();
 
         } elseif (in_array($row->tipe, ['setengah_hari_pagi', 'setengah_hari_siang'])) {
-            // Hapus daily_overrides pulang_awal untuk pin+tanggal
-            $overrides = SettingsManager::get('daily_overrides', []);
-            $overrides = array_values(array_filter($overrides, function ($o) use ($pin, $tanggal) {
-                if (($o['tanggal'] ?? '') !== $tanggal) return true;
-                if (($o['tipe'] ?? '') !== 'pulang_awal') return true;
-                $berlaku = $o['berlaku_untuk'] ?? [];
-                return ! (is_array($berlaku) && in_array((string)$pin, array_map('strval', $berlaku)));
-            }));
-            SettingsManager::set('daily_overrides', $overrides);
+            $this->hapusOverrideMandiri($pin, $tanggal, 'pulang_awal');
             // Hapus scan_notes juga
             $notes = SettingsManager::get('scan_notes', []);
             $notes = array_values(array_filter($notes, fn($n) => !((string)$n['pin'] === (string)$pin && $n['tanggal'] === $tanggal)));
             SettingsManager::set('scan_notes', $notes);
             SettingsManager::save();
         }
+    }
+
+    /** Hanya override buatan absensi mandiri (id am_*); override buatan admin bisa mencakup banyak orang. */
+    private function hapusOverrideMandiri(string $pin, string $tanggal, string $tipe): void
+    {
+        $overrides = array_filter(SettingsManager::get('daily_overrides', []), fn ($o) => ! (
+            str_starts_with((string) ($o['id'] ?? ''), 'am_')
+            && ($o['tanggal'] ?? '') === $tanggal
+            && ($o['tipe'] ?? '') === $tipe
+            && in_array($pin, array_map('strval', (array) ($o['berlaku_untuk'] ?? [])))
+        ));
+        SettingsManager::set('daily_overrides', array_values($overrides));
     }
 
     /** GET /api/absensi-mandiri/{id}/attachment */

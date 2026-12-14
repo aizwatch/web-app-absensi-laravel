@@ -262,6 +262,23 @@ class AbsensiMandiriTest extends TestCase
         $this->assertSame('08:00:00', DB::table('absensi_mandiri')->value('jam'));
     }
 
+    // ── Perbaikan: batalkan/edit dan setujui ──
+
+    public function test_batalkan_hanya_menghapus_override_buatan_mandiri(): void
+    {
+        $this->pada('2026-12-15');
+        $this->isikan(['tipe' => 'ganti_shift', 'catatan' => 'setengah_pagi_preset||tukar jadwal'])->assertOk();
+        $buatanAdmin = ['id' => 'ov-1', 'tanggal' => '2026-11-20', 'tipe' => 'ganti_shift', 'berlaku_untuk' => ['A', 'B']];
+        $this->muatUlangSettings();
+        $this->atur('daily_overrides', [...SettingsManager::get('daily_overrides'), $buatanAdmin]);
+        $id = DB::table('absensi_mandiri')->value('id');
+
+        $this->withToken('token-b')->postJson("/api/absensi-mandiri/$id/revoke")->assertOk();
+
+        $this->muatUlangSettings();
+        $this->assertSame(['ov-1'], array_column(SettingsManager::get('daily_overrides'), 'id'));
+    }
+
     // ── helpers ──
 
     private function pending(string $status): int
