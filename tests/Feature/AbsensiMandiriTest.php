@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Services\SettingsManager;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -61,6 +62,7 @@ class AbsensiMandiriTest extends TestCase
             $table->string('reviewed_by', 100)->nullable();
             $table->dateTime('reviewed_at')->nullable();
             $table->text('review_catatan')->nullable();
+            $table->string('diisi_oleh', 100)->nullable();
             $table->timestamps();
         });
 
@@ -145,7 +147,73 @@ class AbsensiMandiriTest extends TestCase
             ->assertOk()->assertJsonPath('min_tanggal', '2026-12-12');
     }
 
+    // ── Admin mengisi atas nama karyawan ──
+
+    public function test_admin_mengisi_langsung_disetujui_dan_scan_masuk(): void
+    {
+        $this->pada('2026-12-15');
+
+        $this->isikan()->assertOk();
+
+        $row = DB::table('absensi_mandiri')->first();
+        $this->assertSame(['A', 'approved', 'B', 'B'], [$row->pegawai_pin, $row->status, $row->diisi_oleh, $row->reviewed_by]);
+        $this->assertSame(['2026-11-20 17:00:00'], $this->scan());
+    }
+
+    public function test_non_admin_tidak_bisa_mengisi_atas_nama(): void
+    {
+        $this->pada('2026-12-15');
+
+        $this->isikan(token: 'token-a', ubah: ['password' => 'rahasia-a'])->assertForbidden();
+        $this->assertSame(0, DB::table('absensi_mandiri')->count());
+    }
+
+    public function test_admin_ditolak_bila_lebih_31_hari_tanpa_catatan_atau_password_salah(): void
+    {
+        $this->pada('2026-12-15');
+
+        $this->isikan(['tanggal' => '2026-11-13'])->assertStatus(422);
+        $this->isikan(['catatan' => '||jam2=18:00'])->assertStatus(422);
+        $this->isikan(['password' => 'salah'])->assertStatus(401);
+        $this->assertSame(0, DB::table('absensi_mandiri')->count());
+    }
+
+    public function test_isian_admin_tetap_memotong_kuota_lupa(): void
+    {
+        $this->pada('2026-12-15');
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $tanggal) {
+            $this->isikan(['tanggal' => $tanggal])->assertOk();
+        }
+
+        $this->isikan(['tanggal' => '2026-12-04'])->assertStatus(422);
+    }
+
+    public function test_jam_yang_sudah_terisi_tidak_meninggalkan_apa_pun(): void
+    {
+        $this->pada('2026-12-15');
+        $this->isikan()->assertOk();
+
+        $this->isikan(['tipe' => 'lembur', 'attachment' => UploadedFile::fake()->create('bukti.pdf', 10)])->assertStatus(422);
+
+        $this->assertSame(1, DB::table('absensi_mandiri')->count());
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
     // ── helpers ──
+
+    private function isikan(array $ubah = [], string $token = 'token-b')
+    {
+        return $this->withToken($token)->post('/api/absensi-mandiri/admin', array_merge([
+            'pegawai_pin' => 'A', 'tanggal' => '2026-11-20', 'tipe' => 'lupa', 'jam' => '17:00',
+            'catatan' => 'lupa scan pulang', 'password' => 'rahasia-b',
+        ], $ubah));
+    }
+
+    /** @return list<string> */
+    private function scan(): array
+    {
+        return DB::table('att_log')->orderBy('scan_date')->pluck('scan_date')->all();
+    }
 
     private function pada(string $tanggal): void
     {

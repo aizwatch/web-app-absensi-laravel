@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\SettingsManager;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -53,75 +55,22 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => false, 'message' => 'Password salah, coba lagi.'], 401);
         }
 
-        $tanggal  = $request->input('tanggal');
-        $tipe     = $request->input('tipe');
-        $catatan  = $request->input('catatan', '');
-        $noJam    = in_array($tipe, ['setengah_hari_pagi', 'setengah_hari_siang', 'sakit', 'ganti_shift']);
-        $isHalfDay = in_array($tipe, ['setengah_hari_pagi', 'setengah_hari_siang']); // keep for compat
-        $jam      = $noJam ? null : $request->input('jam');
+        [$tanggal, $tipe, $jam, $catatan] = $this->bacaIsian($request);
 
-        if (! $tanggal || ! $tipe) {
-            return response()->json(['success' => false, 'message' => 'Tanggal dan tipe wajib diisi'], 422);
-        }
-        if (! $noJam && ! $jam) {
-            return response()->json(['success' => false, 'message' => 'Jam wajib diisi untuk tipe ini'], 422);
-        }
-
-        if (! array_key_exists($tipe, self::$TIPE_LABEL)) {
-            return response()->json(['success' => false, 'message' => 'Tipe tidak valid'], 422);
-        }
-
-        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
-            return response()->json(['success' => false, 'message' => 'Format tanggal tidak valid'], 422);
-        }
         // Paling lambat 2 hari kerja setelah tanggal kejadian (tanggal ke depan boleh)
         $batas = $this->batasIsi($pin, $tanggal);
         if (now()->toDateString() > $batas) {
-            return response()->json(['success' => false, 'message' => "Batas pengisian tanggal {$tanggal} sudah lewat (maks. " . self::BATAS_HARI_KERJA . " hari kerja, s/d {$batas}). Minta admin mengisikan."], 422);
+            $this->tolak("Batas pengisian tanggal {$tanggal} sudah lewat (maks. " . self::BATAS_HARI_KERJA . " hari kerja, s/d {$batas}). Minta admin mengisikan.");
         }
 
-        // customer_visit/lupa: Scan 2 (di catatan sebagai ||jam2=HH:MM) tidak boleh sama dengan Scan 1
-        if (in_array($tipe, ['customer_visit', 'lupa']) && $jam
-            && preg_match('/\|\|jam2=(\d{2}:\d{2})/', $catatan ?? '', $m) && substr($jam, 0, 5) === $m[1]) {
-            return response()->json(['success' => false, 'message' => 'Scan 2 tidak boleh sama dengan Scan 1'], 422);
-        }
-
-        // Tipe 'lupa' dibatasi max LUPA_QUOTA approved per karyawan (lifetime, tanpa reset)
-        if ($tipe === 'lupa') {
-            $lupaCount = DB::table('absensi_mandiri')
-                ->where('pegawai_pin', $pin)
-                ->where('tipe', 'lupa')
-                ->where('status', 'approved')
-                ->count();
-            if ($lupaCount >= self::LUPA_QUOTA) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Tipe "Lupa" sudah digunakan ' . $lupaCount . 'x. Batas maksimal ' . self::LUPA_QUOTA . 'x telah tercapai.',
-                ], 422);
-            }
-        }
+        $this->cekKuotaLupa($pin, $tipe);
 
         // Lampiran wajib untuk semua tipe kecuali 'lupa'
         if ($tipe !== 'lupa' && ! $request->hasFile('attachment')) {
-            return response()->json(['success' => false, 'message' => 'Lampiran (bukti) wajib diisi'], 422);
+            $this->tolak('Lampiran (bukti) wajib diisi');
         }
 
-        // Upload attachment
-        $attachmentPath = null;
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            if (! $file->isValid()) {
-                return response()->json(['success' => false, 'message' => 'Upload file gagal, coba lagi'], 422);
-            }
-            if ($file->getSize() > 5 * 1024 * 1024) {
-                return response()->json(['success' => false, 'message' => 'File maksimal 5MB'], 422);
-            }
-            $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'pdf'];
-            if (! in_array(strtolower($file->getClientOriginalExtension()), $allowed)) {
-                return response()->json(['success' => false, 'message' => 'Format file tidak didukung (jpg/png/gif/webp/heic/pdf)'], 422);
-            }
-            $attachmentPath = $file->store('attachments', 'public');
-        }
+        $attachmentPath = $this->simpanLampiran($request);
 
         $id = DB::table('absensi_mandiri')->insertGetId([
             'pegawai_pin' => $pin,
@@ -136,6 +85,63 @@ class AbsensiMandiriController extends Controller
         ]);
 
         return response()->json(['success' => true, 'message' => 'Permintaan dikirim, menunggu persetujuan admin', 'id' => $id]);
+    }
+
+    /** POST /api/absensi-mandiri/admin — admin mengisi atas nama karyawan, langsung disetujui */
+    public function adminStore(Request $request)
+    {
+        $auth = $request->attributes->get('auth_user');
+        $this->cekPasswordAdmin($auth, (string) $request->input('password', ''));
+
+        $pin = (string) $request->input('pegawai_pin', '');
+        if ($pin === '' || ! DB::table('pegawai')->where('pegawai_pin', $pin)->exists()) {
+            $this->tolak('Karyawan tidak ditemukan', 404);
+        }
+
+        [$tanggal, $tipe, $jam, $catatan] = $this->bacaIsian($request);
+        $this->cekBatasAdmin($tanggal);
+
+        // Alasan wajib: buang bagian teknis (id shift, ||jam2=) lalu pastikan masih ada teks
+        $alasan = $tipe === 'ganti_shift'
+            ? (explode('||', $catatan, 2)[1] ?? '')
+            : preg_replace('/\|\|jam2=\d{2}:\d{2}/', '', $catatan);
+        if (trim($alasan) === '') {
+            $this->tolak('Catatan (alasan) wajib diisi');
+        }
+
+        $this->cekKuotaLupa($pin, $tipe);
+        $attachmentPath = $this->simpanLampiran($request);
+
+        try {
+            DB::transaction(function () use ($auth, $pin, $tanggal, $tipe, $jam, $catatan, $attachmentPath) {
+                $id = DB::table('absensi_mandiri')->insertGetId([
+                    'pegawai_pin' => $pin,
+                    'tanggal'     => $tanggal,
+                    'jam'         => $jam,
+                    'tipe'        => $tipe,
+                    'catatan'     => $catatan,
+                    'attachment'  => $attachmentPath,
+                    'status'      => 'approved',
+                    'diisi_oleh'  => $auth->username,
+                    'reviewed_by' => $auth->username,
+                    'reviewed_at' => now(),
+                    'created_at'  => now(),
+                    'updated_at'  => now(),
+                ]);
+                $this->applyEffect(DB::table('absensi_mandiri')->where('id', $id)->first(), $auth->username);
+            });
+        } catch (\Throwable $e) {
+            if ($attachmentPath) {
+                Storage::disk('public')->delete($attachmentPath);
+            }
+            // Hanya pesan dari applyEffect yang diteruskan; error database (turunan RuntimeException) tidak.
+            if ($e::class === \RuntimeException::class) {
+                $this->tolak($e->getMessage());
+            }
+            throw $e;
+        }
+
+        return response()->json(['success' => true, 'message' => 'Tersimpan dan langsung disetujui']);
     }
 
     /** GET /api/absensi-mandiri/mine — request milik karyawan yg login */
@@ -352,6 +358,109 @@ class AbsensiMandiriController extends Controller
     }
 
     // ── helpers ──
+
+    /** Batas mundur untuk admin, dalam hari kalender. */
+    private const BATAS_ADMIN_HARI = 31;
+
+    private function tolak(string $pesan, int $status = 422): never
+    {
+        throw new HttpResponseException(response()->json(['success' => false, 'message' => $pesan], $status));
+    }
+
+    /** @return array{0: string, 1: string, 2: ?string, 3: string} tanggal, tipe, jam (HH:MM:00), catatan */
+    private function bacaIsian(Request $request): array
+    {
+        $tanggal = (string) $request->input('tanggal', '');
+        $tipe    = (string) $request->input('tipe', '');
+        $catatan = (string) $request->input('catatan', '');
+        $noJam   = in_array($tipe, ['setengah_hari_pagi', 'setengah_hari_siang', 'sakit', 'ganti_shift']);
+        $jam     = $noJam ? null : (string) $request->input('jam', '');
+
+        if (! $tanggal || ! $tipe) {
+            $this->tolak('Tanggal dan tipe wajib diisi');
+        }
+        if (! $noJam && ! $jam) {
+            $this->tolak('Jam wajib diisi untuk tipe ini');
+        }
+        if (! array_key_exists($tipe, self::$TIPE_LABEL)) {
+            $this->tolak('Tipe tidak valid');
+        }
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $tanggal, $d) || ! checkdate((int) $d[2], (int) $d[3], (int) $d[1])) {
+            $this->tolak('Format tanggal tidak valid');
+        }
+        if ($jam !== null) {
+            if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $jam)) {
+                $this->tolak('Format jam tidak valid');
+            }
+            $jam = substr($jam, 0, 5) . ':00';
+        }
+
+        // customer_visit/lupa: Scan 2 (di catatan sebagai ||jam2=HH:MM) tidak boleh sama dengan Scan 1
+        if (in_array($tipe, ['customer_visit', 'lupa']) && $jam
+            && preg_match('/\|\|jam2=(\d{2}:\d{2})/', $catatan, $m) && substr($jam, 0, 5) === $m[1]) {
+            $this->tolak('Scan 2 tidak boleh sama dengan Scan 1');
+        }
+
+        return [$tanggal, $tipe, $jam, $catatan];
+    }
+
+    /** Tipe 'lupa' dibatasi LUPA_QUOTA approved per karyawan (lifetime, tanpa reset) */
+    private function cekKuotaLupa(string $pin, string $tipe, ?int $kecualiId = null): void
+    {
+        if ($tipe !== 'lupa') {
+            return;
+        }
+        $terpakai = DB::table('absensi_mandiri')
+            ->where('pegawai_pin', $pin)
+            ->where('tipe', 'lupa')
+            ->where('status', 'approved')
+            ->when($kecualiId, fn ($q) => $q->where('id', '!=', $kecualiId))
+            ->count();
+        if ($terpakai >= self::LUPA_QUOTA) {
+            $this->tolak('Tipe "Lupa" sudah digunakan ' . $terpakai . 'x. Batas maksimal ' . self::LUPA_QUOTA . 'x telah tercapai.');
+        }
+    }
+
+    private function cekBatasAdmin(string $tanggal): void
+    {
+        $min = now()->subDays(self::BATAS_ADMIN_HARI)->toDateString();
+        if ($tanggal < $min) {
+            $this->tolak('Admin hanya bisa mengisi maksimal ' . self::BATAS_ADMIN_HARI . " hari ke belakang (s/d {$min})");
+        }
+    }
+
+    /** Admin bisa berasal dari tabel pegawai atau users. */
+    private function cekPasswordAdmin(object $auth, string $password): void
+    {
+        $hash = $auth->_source === 'pegawai'
+            ? DB::table('pegawai')->where('pegawai_pin', $auth->pegawai_pin)->value('password')
+            : User::where('username', $auth->username)->value('password');
+
+        if (! $hash || ! Hash::check($password, $hash)) {
+            $this->tolak('Password salah, coba lagi.', 401);
+        }
+    }
+
+    private function simpanLampiran(Request $request): ?string
+    {
+        if (! $request->hasFile('attachment')) {
+            return null;
+        }
+        $file = $request->file('attachment');
+        if (! $file->isValid()) {
+            $this->tolak('Upload file gagal, coba lagi');
+        }
+        if ($file->getSize() > 5 * 1024 * 1024) {
+            $this->tolak('File maksimal 5MB');
+        }
+        $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'pdf'];
+        if (! in_array(strtolower($file->getClientOriginalExtension()), $allowed)) {
+            $this->tolak('Format file tidak didukung (jpg/png/gif/webp/heic/pdf)');
+        }
+
+        return $file->store('attachments', 'public');
+    }
+
 
     /** Tanggal terakhir pengisian: hari kerja ke-2 setelah kejadian, menurut shift karyawan dan Hari Libur. */
     private function batasIsi(string $pin, string $tanggal): string

@@ -21,7 +21,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LT Absensi">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/build/spa/app.css?v=61">
+<link rel="stylesheet" href="/build/spa/app.css?v=62">
 <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -288,8 +288,13 @@
 
                 <div>
           <div class="admin-form-card">
-            <div style="font-size:12px;font-weight:700;letter-spacing:1px;color:var(--accent2);margin-bottom:14px"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M172,164a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,164Zm-12-52H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24Zm60-64V216a20,20,0,0,1-20,20H56a20,20,0,0,1-20-20V48A20,20,0,0,1,56,28H90.53a51.88,51.88,0,0,1,74.94,0H200A20,20,0,0,1,220,48ZM100.29,60h55.42a28,28,0,0,0-55.42,0ZM196,52H178.59A52.13,52.13,0,0,1,180,64v8a12,12,0,0,1-12,12H88A12,12,0,0,1,76,72V64a52.13,52.13,0,0,1,1.41-12H60V212H196Z"/></svg> Ajukan Absensi Mandiri</div>
+            <div style="font-size:12px;font-weight:700;letter-spacing:1px;color:var(--accent2);margin-bottom:14px"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M172,164a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,164Zm-12-52H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24Zm60-64V216a20,20,0,0,1-20,20H56a20,20,0,0,1-20-20V48A20,20,0,0,1,56,28H90.53a51.88,51.88,0,0,1,74.94,0H200A20,20,0,0,1,220,48ZM100.29,60h55.42a28,28,0,0,0-55.42,0ZM196,52H178.59A52.13,52.13,0,0,1,180,64v8a12,12,0,0,1-12,12H88A12,12,0,0,1,76,72V64a52.13,52.13,0,0,1,1.41-12H60V212H196Z"/></svg> <span id="am-form-title">Ajukan Absensi Mandiri</span></div>
 
+            <div class="form-group" id="am-for-wrap" style="display:none">
+              <label for="am-for">Karyawan</label>
+              <select id="am-for" onchange="applyAmMode()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text);outline:none;width:100%;box-sizing:border-box"></select>
+              <div class="hint" id="am-for-hint" style="margin-top:6px;display:none">Atas nama karyawan: langsung disetujui, maks. 31 hari ke belakang, catatan wajib.</div>
+            </div>
             <div class="form-group">
               <label for="am-tipe">Tipe</label>
               <select id="am-tipe" onchange="toggleAmFields()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text);outline:none;width:100%;box-sizing:border-box">
@@ -323,7 +328,7 @@
               </div>
             </div>
             <div class="form-group">
-              <label for="am-catatan">Catatan <span style="color:var(--text-muted);font-weight:400">(opsional)</span></label>
+              <label for="am-catatan">Catatan <span id="am-catatan-opsional" style="color:var(--text-muted);font-weight:400">(opsional)</span><span id="am-catatan-req" class="req-mark" style="display:none">*</span></label>
               <textarea id="am-catatan" rows="3" placeholder="Keterangan tambahan..." style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;color:var(--text);outline:none;width:100%;box-sizing:border-box;resize:vertical;font-family:var(--font-sans)"></textarea>
             </div>
             <div class="form-group" id="am-attachment-wrap">
@@ -331,7 +336,7 @@
               <input type="file" id="am-attachment" accept=".jpg,.jpeg,.png,.gif,.webp,.heic,.heif,.pdf"
                 style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);width:100%;box-sizing:border-box;cursor:pointer"
                 onchange="previewAttachment()" />
-              <div class="hint" style="margin:6px 0 0;padding:0;background:none;border:none">Wajib kecuali tipe Lupa, maks. 5MB</div>
+              <div class="hint" style="margin:6px 0 0;padding:0;background:none;border:none" id="am-attachment-hint">Wajib kecuali tipe Lupa, maks. 5MB</div>
               <div id="am-attachment-preview" style="margin-top:8px;display:none">
                 <img id="am-preview-img" src="" style="max-width:100%;max-height:160px;border-radius:8px;border:1px solid var(--border)" />
                 <div id="am-preview-label" style="font-size:12px;color:var(--text-muted);margin-top:4px"></div>
@@ -340,7 +345,7 @@
 
             <div class="alert-err" id="am-err" style="margin-bottom:10px"></div>
             <div class="alert-ok"  id="am-ok"  style="margin-bottom:10px"></div>
-            <button class="btn btn-primary" onclick="submitAbsensiMandiri()"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M188,184a16,16,0,1,1,16-16A16,16,0,0,1,188,184Zm36-68H180a12,12,0,0,0,0,24h40v56H36V140H76a12,12,0,0,0,0-24H32a20,20,0,0,0-20,20v64a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V136A20,20,0,0,0,224,116ZM88.49,80.49,116,53v75a12,12,0,0,0,24,0V53l27.51,27.52a12,12,0,1,0,17-17l-48-48a12,12,0,0,0-17,0l-48,48a12,12,0,1,0,17,17Z"/></svg> Kirim Permintaan</button>
+            <button class="btn btn-primary" onclick="submitAbsensiMandiri()"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M188,184a16,16,0,1,1,16-16A16,16,0,0,1,188,184Zm36-68H180a12,12,0,0,0,0,24h40v56H36V140H76a12,12,0,0,0,0-24H32a20,20,0,0,0-20,20v64a20,20,0,0,0,20,20H224a20,20,0,0,0,20-20V136A20,20,0,0,0,224,116ZM88.49,80.49,116,53v75a12,12,0,0,0,24,0V53l27.51,27.52a12,12,0,1,0,17-17l-48-48a12,12,0,0,0-17,0l-48,48a12,12,0,1,0,17,17Z"/></svg> <span id="am-submit-label">Kirim Permintaan</span></button>
           </div>
         </div>
 
@@ -1315,7 +1320,7 @@
   </div>
 </div>
 
-<script type="module" src="/build/spa/app.js?v=61"></script>
+<script type="module" src="/build/spa/app.js?v=62"></script>
 
 
 </body>

@@ -85,8 +85,7 @@ export function toggleAmFields() {
   jamWrap.style.display   = noJam ? 'none' : 'grid';
   jam2Wrap.style.display  = isCV ? '' : 'none';
   shiftWrap.style.display = tipe==='ganti_shift' ? '' : 'none';
-  const attReq = document.getElementById('am-attachment-req');
-  if (attReq) attReq.style.display = tipe==='lupa' ? 'none' : '';
+  applyAmMode();
   if (jamLabel) jamLabel.innerHTML = isCV
     ? 'Scan 1 <span style="color:#e53e3e">*</span>'
     : 'Jam <span style="color:#e53e3e">*</span>';
@@ -136,12 +135,35 @@ function localDateStr(offsetHari) {
   return d.toLocaleDateString('sv-SE');
 }
 
+let _minSendiri = ''; // tanggal paling awal untuk isian sendiri, dikirim server
+
+// PIN karyawan yang sedang diisikan admin; '' = isian sendiri
+function atasNama() {
+  return state.authUser?.role==='admin' ? document.getElementById('am-for').value : '';
+}
+
+// Sesuaikan batas tanggal dan tanda wajib dengan mode form
+export function applyAmMode() {
+  const orangLain = !!atasNama();
+  const tipe = document.getElementById('am-tipe').value;
+  document.getElementById('am-tanggal').min = orangLain ? localDateStr(-31) : _minSendiri;
+  document.getElementById('am-for-hint').style.display = orangLain ? '' : 'none';
+  document.getElementById('am-catatan-opsional').style.display = orangLain ? 'none' : '';
+  document.getElementById('am-catatan-req').style.display = orangLain ? '' : 'none';
+  document.getElementById('am-attachment-req').style.display = (orangLain || tipe==='lupa') ? 'none' : '';
+  document.getElementById('am-attachment-hint').textContent = orangLain ? 'Opsional, maks. 5MB' : 'Wajib kecuali tipe Lupa, maks. 5MB';
+  document.getElementById('am-submit-label').textContent = orangLain ? 'Simpan' : 'Kirim Permintaan';
+}
+
 export function initAbsensiMandiri() {
   const today = localDateStr(0);
   const tglEl = document.getElementById('am-tanggal');
   if (!tglEl.value) tglEl.value = today;
   const isAdmin = state.authUser?.role==='admin';
   document.getElementById('am-admin-panel').style.display = isAdmin ? '' : 'none';
+  document.getElementById('am-for-wrap').style.display = isAdmin ? '' : 'none';
+  if (isAdmin) populateAmAdminPinSelect();
+  applyAmMode();
   loadMyRequests();
   if (isAdmin) loadAdminRequests();
   updatePendingBadge();
@@ -182,13 +204,15 @@ export function submitAbsensiMandiri() {
   const fileEl   = document.getElementById('am-attachment');
   const noJam    = tipe==='sakit'||tipe==='ganti_shift';
   if (!tanggal) { errEl.textContent='Tanggal wajib diisi.'; errEl.classList.add('show'); return; }
-  const minTgl = document.getElementById('am-tanggal').min; // dari server (/mine)
-  if (minTgl && tanggal < minTgl) { errEl.textContent='Batas pengisian 2 hari kerja sudah lewat. Minta admin mengisikan.'; errEl.classList.add('show'); return; }
+  const orangLain = !!atasNama();
+  const minTgl = document.getElementById('am-tanggal').min;
+  if (minTgl && tanggal < minTgl) { errEl.textContent=orangLain?'Maksimal 31 hari ke belakang.':'Batas pengisian 2 hari kerja sudah lewat. Minta admin mengisikan.'; errEl.classList.add('show'); return; }
+  if (orangLain && !document.getElementById('am-catatan').value.trim()) { errEl.textContent='Catatan (alasan) wajib diisi.'; errEl.classList.add('show'); return; }
   if (!noJam&&!jam) { errEl.textContent='Jam wajib diisi.'; errEl.classList.add('show'); return; }
   if (tipe==='ganti_shift'&&!document.getElementById('am-shift-id').value) { errEl.textContent='Pilih shift pengganti.'; errEl.classList.add('show'); return; }
   // Lampiran wajib untuk semua tipe kecuali 'lupa'
   if (_amCompressing) { errEl.textContent='Tunggu kompresi gambar selesai...'; errEl.classList.add('show'); return; }
-  if (tipe!=='lupa' && !fileEl.files[0] && !_pendingBlob && !_pendingFile) { errEl.textContent='Lampiran (bukti) wajib diisi.'; errEl.classList.add('show'); return; }
+  if (!orangLain && tipe!=='lupa' && !fileEl.files[0] && !_pendingBlob && !_pendingFile) { errEl.textContent='Lampiran (bukti) wajib diisi.'; errEl.classList.add('show'); return; }
   const effFile = _pendingBlob || fileEl.files[0] || _pendingFile;
   if (effFile&&effFile.size>5*1024*1024) { errEl.textContent='File maksimal 5MB.'; errEl.classList.add('show'); return; }
   _pendingFile = fileEl.files[0] || null;
@@ -265,8 +289,10 @@ export async function submitAmConfirmed() {
   else if (catatan) formData.append('catatan', catatan);
   if (_pendingBlob) formData.append('attachment', _pendingBlob, _pendingFileName);
   else if (_pendingFile) formData.append('attachment', _pendingFile);
+  const orangLain = atasNama();
+  if (orangLain) formData.append('pegawai_pin', orangLain);
   try {
-    const res  = await fetch('/api/absensi-mandiri', { method:'POST', headers:{...authHeaders()}, body:formData });
+    const res  = await fetch(orangLain ? '/api/absensi-mandiri/admin' : '/api/absensi-mandiri', { method:'POST', headers:{...authHeaders()}, body:formData });
     const json = await res.json();
     if (!json.success) { ceEl.textContent=json.message||'Terjadi kesalahan.'; ceEl.classList.add('show'); return; }
     closeAmConfirm();
@@ -275,7 +301,9 @@ export async function submitAmConfirmed() {
     document.getElementById('am-catatan').value='';
     fileEl.value=''; _pendingFile = null; _pendingBlob = null; _pendingFileName = null;
     document.getElementById('am-attachment-preview').style.display='none';
-    showToast('Terkirim','Permintaan dikirim ke admin');
+    // kembali ke "saya sendiri" supaya isian berikutnya tidak salah orang
+    document.getElementById('am-for').value=''; applyAmMode();
+    showToast(orangLain?'Tersimpan':'Terkirim', json.message);
     await loadMyRequests();
     if (state.authUser?.role==='admin') await loadAdminRequests();
     updatePendingBadge();
@@ -290,15 +318,14 @@ export async function loadMyRequests() {
     const res  = await fetch('/api/absensi-mandiri/mine', { headers:authHeaders() });
     const json = await res.json();
     const data = json.data||[];
-    const tglEl = document.getElementById('am-tanggal');
-    if (json.min_tanggal) tglEl.min = json.min_tanggal;
+    if (json.min_tanggal) { _minSendiri = json.min_tanggal; applyAmMode(); }
     if (!data.length) { el.innerHTML='<div style="color:var(--text-muted);padding:12px 0">Belum ada permintaan.</div>'; return; }
     el.innerHTML = data.map(r=>`
       <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface2)">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
           <div>
             <span style="font-weight:600;color:var(--text)">${escHtml(r.tipe_label)}</span>
-            <span style="margin-left:8px;font-size:12px;color:var(--text-muted)">${escHtml(r.tanggal)}${r.jam?' '+escHtml(r.jam.slice(0,5)):''}</span>
+            <span style="margin-left:8px;font-size:12px;color:var(--text-muted)">${escHtml(r.tanggal)}${r.jam?' '+escHtml(r.jam.slice(0,5)):''}${r.diisi_oleh?' · diisi admin':''}</span>
           </div>
           <span class="td-status ${r.status==='approved'?'status-hadir':r.status==='rejected'?'status-alpha':'status-terlambat'}" style="font-size:11px;white-space:nowrap">
             ${r.status==='approved'?icon('check-circle')+' Disetujui':r.status==='rejected'?icon('x-circle')+' Ditolak':icon('hourglass')+' Menunggu'}
@@ -318,9 +345,24 @@ export function debounceAmFilter() {
 }
 
 export function populateAmAdminPinSelect() {
+  const sel = document.getElementById('am-for');
+  if (sel) {
+    const dipilih = sel.value;
+    const sayaPin = String(state.authUser?.pegawai_pin||'');
+    sel.innerHTML = `<option value="">${sayaPin?'Saya sendiri':'— pilih karyawan —'}</option>`
+      + (state.pegawaiList||[]).filter(p=>String(p.pin)!==sayaPin)
+        .map(p=>`<option value="${escHtml(String(p.pin))}">${escHtml(p.nama)}</option>`).join('');
+    sel.value = dipilih;
+  }
   const dl = document.getElementById('am-admin-nama-list');
   if (!dl) return;
   dl.innerHTML = (state.pegawaiList||[]).map(p=>`<option value="${escHtml(p.nama)}">`).join('');
+}
+
+// kode reviewed_by/diisi_oleh (PIN atau username) → nama
+function namaPetugas(kode) {
+  const p = state.pegawaiList.find(p=>String(p.pin)===String(kode));
+  return p ? p.nama : kode;
 }
 
 export async function loadAdminRequests() {
@@ -343,7 +385,7 @@ export async function loadAdminRequests() {
       <th style="width:13%">Karyawan</th><th style="width:10%">Tanggal</th><th style="width:6%;text-align:center">Jam</th><th style="width:9%">Tipe</th><th style="width:18%">Catatan</th><th style="width:7%;text-align:center">Lampiran</th><th style="width:9%;text-align:center">Status</th><th style="width:28%;text-align:center">Aksi Admin</th>
     </tr></thead><tbody>`+data.map(r=>`
       <tr>
-        <td>${escHtml(r.nama||r.pegawai_pin)}</td>
+        <td>${escHtml(r.nama||r.pegawai_pin)}${r.diisi_oleh?`<div style="font-size:11px;color:var(--text-muted)">diisi ${escHtml(namaPetugas(r.diisi_oleh))}</div>`:''}</td>
         <td>${escHtml(r.tanggal)}</td>
         <td style="text-align:center">${r.jam?escHtml(r.jam.slice(0,5)):'-'}</td>
         <td><span style="white-space:nowrap">${escHtml(r.tipe_label)}</span></td>
