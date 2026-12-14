@@ -1047,6 +1047,25 @@
       <button class="btn btn-ghost" onclick="closeSettingsModal()">Tutup</button>
     </div>
   </div>
+  <!-- Harus di dalam #modal-settings: elemen di luar modal yang terbuka dibuat inert (main.js _syncInert) -->
+  <div id="ov-picker-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;width:360px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.5)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span style="font-weight:600;font-size:15px">Pilih Karyawan</span>
+      <button class="modal-close" aria-label="Tutup" onclick="closeOvKaryawanPicker()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1">×</button>
+    </div>
+    <input type="text" id="ov-picker-search" placeholder="Cari nama atau PIN..." oninput="filterOvPicker()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);outline:none;margin-bottom:10px;width:100%;box-sizing:border-box" />
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerSelectAll()">Pilih Semua</button>
+      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerClearAll()">Hapus Semua</button>
+    </div>
+    <div id="ov-picker-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px"></div>
+    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" class="btn btn-ghost" onclick="closeOvKaryawanPicker()">Batal</button>
+      <button type="button" class="btn btn-primary" onclick="confirmOvKaryawanPicker()">Pilih</button>
+    </div>
+  </div>
+</div>
 </div>
 
 <nav class="mobile-bottom-nav" id="mobile-nav" aria-label="Navigasi utama">
@@ -1173,25 +1192,6 @@
   <div class="modal-box" style="max-width:500px">
     <div class="modal-title"><svg class="icon" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M172,164a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h64A12,12,0,0,1,172,164Zm-12-52H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24Zm60-64V216a20,20,0,0,1-20,20H56a20,20,0,0,1-20-20V48A20,20,0,0,1,56,28H90.53a51.88,51.88,0,0,1,74.94,0H200A20,20,0,0,1,220,48ZM100.29,60h55.42a28,28,0,0,0-55.42,0ZM196,52H178.59A52.13,52.13,0,0,1,180,64v8a12,12,0,0,1-12,12H88A12,12,0,0,1,76,72V64a52.13,52.13,0,0,1,1.41-12H60V212H196Z"/></svg> Riwayat Perubahan <span id="hist-title" style="margin-left:8px;font-size:13px;font-weight:400;color:var(--text-muted)"></span><button class="modal-close" aria-label="Tutup" onclick="document.getElementById('modal-row-history').classList.remove('open')">×</button></div>
     <div id="hist-body" style="font-size:13px"></div>
-  </div>
-</div>
-
-<div id="ov-picker-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;align-items:center;justify-content:center">
-  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;width:360px;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 40px rgba(0,0,0,0.5)">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <span style="font-weight:600;font-size:15px">Pilih Karyawan</span>
-      <button class="modal-close" aria-label="Tutup" onclick="closeOvKaryawanPicker()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer;line-height:1">×</button>
-    </div>
-    <input type="text" id="ov-picker-search" placeholder="Cari nama atau PIN..." oninput="filterOvPicker()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:13px;color:var(--text);outline:none;margin-bottom:10px;width:100%;box-sizing:border-box" />
-    <div style="display:flex;gap:8px;margin-bottom:10px">
-      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerSelectAll()">Pilih Semua</button>
-      <button type="button" class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="ovPickerClearAll()">Hapus Semua</button>
-    </div>
-    <div id="ov-picker-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px"></div>
-    <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
-      <button type="button" class="btn btn-ghost" onclick="closeOvKaryawanPicker()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="confirmOvKaryawanPicker()">Pilih</button>
-    </div>
   </div>
 </div>
 

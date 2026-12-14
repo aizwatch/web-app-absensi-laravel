@@ -6,6 +6,7 @@
 - Absensi mandiri: admin bisa mengedit pengajuan pending dan disetujui, termasuk lampiran, dengan jejak nilai lama. Tombol "Edit" lama (membatalkan persetujuan) kini bernama "Batalkan"
 - Perbaikan: membatalkan atau mengedit Ganti Shift tidak lagi ikut menghapus override ganti shift buatan admin untuk banyak orang
 - Perbaikan: tombol Setuju memeriksa ulang kuota Lupa, sehingga beberapa pengajuan pending tidak bisa melewati batas 3
+- Perbaikan: jendela "Pilih Karyawan" di Override Harian tidak bisa diklik (berada di luar modal Menu Admin sehingga ikut dikunci)
 - Deploy perlu `php artisan migrate` (kolom `diisi_oleh` dan `riwayat_edit`)
 
 ## 2026-12-12
