@@ -285,6 +285,9 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => false, 'message' => 'Request sudah diproses'], 422);
         }
 
+        // Kuota diperiksa lagi: beberapa pengajuan pending bisa lolos saat diajukan.
+        $this->cekKuotaLupa($row->pegawai_pin, $row->tipe);
+
         // Ubah status + terapkan efek dalam satu transaksi: kalau efek gagal, status
         // tetap pending dan insert att_log yang sudah jalan ikut di-rollback.
         try {

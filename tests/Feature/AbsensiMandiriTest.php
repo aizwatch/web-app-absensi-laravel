@@ -279,6 +279,20 @@ class AbsensiMandiriTest extends TestCase
         $this->assertSame(['ov-1'], array_column(SettingsManager::get('daily_overrides'), 'id'));
     }
 
+    public function test_setujui_memeriksa_ulang_kuota_lupa(): void
+    {
+        $this->pada('2026-12-15');
+        foreach (['2026-12-01', '2026-12-02', '2026-12-03'] as $tanggal) {
+            $this->isikan(['tanggal' => $tanggal])->assertOk();
+        }
+        $id = $this->pending('pending');
+
+        $this->withToken('token-b')->postJson("/api/absensi-mandiri/$id/approve")->assertStatus(422);
+
+        $this->assertSame('pending', DB::table('absensi_mandiri')->where('id', $id)->value('status'));
+        $this->assertCount(3, $this->scan());
+    }
+
     // ── helpers ──
 
     private function pending(string $status): int
