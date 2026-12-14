@@ -107,6 +107,7 @@ Route::middleware(AuthMiddleware::class)->group(function () {
 Route::middleware([AuthMiddleware::class . ':admin'])->group(function () {
     Route::get('absensi-mandiri',               [AbsensiMandiriController::class, 'adminList']);
     Route::post('absensi-mandiri/admin',        [AbsensiMandiriController::class, 'adminStore']);
+    Route::post('absensi-mandiri/{id}/edit',    [AbsensiMandiriController::class, 'update']);
     Route::post('absensi-mandiri/{id}/approve', [AbsensiMandiriController::class, 'approve']);
     Route::post('absensi-mandiri/{id}/reject',  [AbsensiMandiriController::class, 'reject']);
     Route::post('absensi-mandiri/{id}/revoke',  [AbsensiMandiriController::class, 'revoke']);

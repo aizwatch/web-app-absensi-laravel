@@ -64,6 +64,12 @@ function parseCatatan(tipe, catatan) {
   return {note: catatan, jam2:''};
 }
 
+// setengah_hari_* tidak ada di form karyawan, tapi data lamanya masih bisa diedit admin
+const TIPE_TANPA_JAM = ['sakit','ganti_shift','setengah_hari_pagi','setengah_hari_siang'];
+
+let _edit = null;      // pengajuan yang sedang diedit admin
+let _adminRows = [];   // isi tabel admin terakhir, sumber data tombol Edit
+
 const AM_TIPE_HINTS = {
   lembur:         'Inject scan pulang ke rekap setelah disetujui. Catatan: Lembur.',
   customer_visit: 'Inject scan pulang ke rekap setelah disetujui. Catatan: Customer Visit.',
@@ -79,7 +85,7 @@ export function toggleAmFields() {
   const jam2Wrap  = document.getElementById('am-jam2-wrap');
   const jamLabel  = document.getElementById('am-jam-label');
   const shiftWrap = document.getElementById('am-shift-wrap');
-  const noJam     = tipe==='sakit'||tipe==='ganti_shift';
+  const noJam     = TIPE_TANPA_JAM.includes(tipe);
   const isCV      = tipe==='customer_visit'||tipe==='lupa';
   if (hint) hint.textContent = AM_TIPE_HINTS[tipe]||'';
   jamWrap.style.display   = noJam ? 'none' : 'grid';
@@ -144,15 +150,80 @@ function atasNama() {
 
 // Sesuaikan batas tanggal dan tanda wajib dengan mode form
 export function applyAmMode() {
-  const orangLain = !!atasNama();
+  const orangLain = !!atasNama() && !_edit;
+  const admin = orangLain || !!_edit;
   const tipe = document.getElementById('am-tipe').value;
-  document.getElementById('am-tanggal').min = orangLain ? localDateStr(-31) : _minSendiri;
+  document.getElementById('am-tanggal').min = admin ? localDateStr(-31) : _minSendiri;
   document.getElementById('am-for-hint').style.display = orangLain ? '' : 'none';
   document.getElementById('am-catatan-opsional').style.display = orangLain ? 'none' : '';
   document.getElementById('am-catatan-req').style.display = orangLain ? '' : 'none';
-  document.getElementById('am-attachment-req').style.display = (orangLain || tipe==='lupa') ? 'none' : '';
-  document.getElementById('am-attachment-hint').textContent = orangLain ? 'Opsional, maks. 5MB' : 'Wajib kecuali tipe Lupa, maks. 5MB';
-  document.getElementById('am-submit-label').textContent = orangLain ? 'Simpan' : 'Kirim Permintaan';
+  document.getElementById('am-attachment-req').style.display = (admin || tipe==='lupa') ? 'none' : '';
+  document.getElementById('am-attachment-hint').textContent = _edit ? 'Kosongkan bila lampiran tidak diganti, maks. 5MB' : orangLain ? 'Opsional, maks. 5MB' : 'Wajib kecuali tipe Lupa, maks. 5MB';
+  document.getElementById('am-submit-label').textContent = _edit ? 'Simpan Perubahan' : orangLain ? 'Simpan' : 'Kirim Permintaan';
+  document.getElementById('am-form-title').textContent = _edit ? 'Edit Absensi Mandiri' : 'Ajukan Absensi Mandiri';
+  document.getElementById('am-for').disabled = !!_edit;
+  document.getElementById('am-edit-batal').style.display = _edit ? '' : 'none';
+}
+
+function resetAmForm() {
+  _edit = null; _pendingFile = null; _pendingBlob = null; _pendingFileName = null;
+  document.querySelectorAll('[data-sementara]').forEach(o=>o.remove());
+  // kembali ke "saya sendiri" supaya isian berikutnya tidak salah orang
+  document.getElementById('am-for').value = '';
+  document.getElementById('am-tipe').value = 'lembur';
+  document.getElementById('am-tanggal').value = localDateStr(0);
+  ['am-jam','am-jam2','am-catatan','am-attachment'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('am-attachment-preview').style.display = 'none';
+  toggleAmFields();
+}
+
+// Pilih nilai di <select>, tambahkan opsi sementara bila belum ada
+function pilih(id, value, label) {
+  const sel = document.getElementById(id);
+  if (![...sel.options].some(o=>o.value===value)) {
+    const opt = new Option(label, value);
+    opt.dataset.sementara = '1';
+    sel.add(opt);
+  }
+  sel.value = value;
+}
+
+export function editMandiri(id) {
+  const r = _adminRows.find(r=>r.id===id);
+  if (!r) return;
+  resetAmForm();
+  _edit = r;
+  pilih('am-for', String(r.pegawai_pin), r.nama||r.pegawai_pin);
+  pilih('am-tipe', r.tipe, r.tipe_label);
+  let {note, jam2} = parseCatatan(r.tipe, r.catatan);
+  if (r.tipe==='ganti_shift') {
+    const [shiftId, ...sisa] = (r.catatan||'').split('||');
+    pilih('am-shift-id', shiftId, shiftId);
+    note = sisa.join('||');
+  }
+  document.getElementById('am-tanggal').value = r.tanggal;
+  document.getElementById('am-catatan').value = note;
+  toggleAmFields();
+  document.getElementById('am-jam').value = r.jam ? r.jam.slice(0,5) : '';
+  document.getElementById('am-jam2').value = jam2;
+  document.getElementById('am-err').classList.remove('show');
+  document.getElementById('am-ok').classList.remove('show');
+  document.getElementById('am-form-title').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+export function batalEditMandiri() { resetAmForm(); }
+
+async function simpanEdit() {
+  const errEl = document.getElementById('am-err');
+  try {
+    const res  = await fetch(`/api/absensi-mandiri/${_edit.id}/edit`, { method:'POST', headers:{...authHeaders()}, body:amFormData() });
+    const json = await res.json();
+    if (!json.success) { errEl.textContent=json.message||'Terjadi kesalahan.'; errEl.classList.add('show'); return; }
+    resetAmForm();
+    showToast('Tersimpan', json.message);
+    await loadAdminRequests();
+    await loadMyRequests();
+  } catch(e) { errEl.textContent='Gagal terhubung ke server.'; errEl.classList.add('show'); }
 }
 
 export function initAbsensiMandiri() {
@@ -202,20 +273,22 @@ export function submitAbsensiMandiri() {
   const jam      = document.getElementById('am-jam').value;
   const tipe     = document.getElementById('am-tipe').value;
   const fileEl   = document.getElementById('am-attachment');
-  const noJam    = tipe==='sakit'||tipe==='ganti_shift';
+  const noJam    = TIPE_TANPA_JAM.includes(tipe);
   if (!tanggal) { errEl.textContent='Tanggal wajib diisi.'; errEl.classList.add('show'); return; }
-  const orangLain = !!atasNama();
+  const orangLain = !!atasNama() && !_edit;
+  const admin = orangLain || !!_edit;
   const minTgl = document.getElementById('am-tanggal').min;
-  if (minTgl && tanggal < minTgl) { errEl.textContent=orangLain?'Maksimal 31 hari ke belakang.':'Batas pengisian 2 hari kerja sudah lewat. Minta admin mengisikan.'; errEl.classList.add('show'); return; }
+  if (minTgl && tanggal < minTgl) { errEl.textContent=admin?'Maksimal 31 hari ke belakang.':'Batas pengisian 2 hari kerja sudah lewat. Minta admin mengisikan.'; errEl.classList.add('show'); return; }
   if (orangLain && !document.getElementById('am-catatan').value.trim()) { errEl.textContent='Catatan (alasan) wajib diisi.'; errEl.classList.add('show'); return; }
   if (!noJam&&!jam) { errEl.textContent='Jam wajib diisi.'; errEl.classList.add('show'); return; }
   if (tipe==='ganti_shift'&&!document.getElementById('am-shift-id').value) { errEl.textContent='Pilih shift pengganti.'; errEl.classList.add('show'); return; }
   // Lampiran wajib untuk semua tipe kecuali 'lupa'
   if (_amCompressing) { errEl.textContent='Tunggu kompresi gambar selesai...'; errEl.classList.add('show'); return; }
-  if (!orangLain && tipe!=='lupa' && !fileEl.files[0] && !_pendingBlob && !_pendingFile) { errEl.textContent='Lampiran (bukti) wajib diisi.'; errEl.classList.add('show'); return; }
+  if (!admin && tipe!=='lupa' && !fileEl.files[0] && !_pendingBlob && !_pendingFile) { errEl.textContent='Lampiran (bukti) wajib diisi.'; errEl.classList.add('show'); return; }
   const effFile = _pendingBlob || fileEl.files[0] || _pendingFile;
   if (effFile&&effFile.size>5*1024*1024) { errEl.textContent='File maksimal 5MB.'; errEl.classList.add('show'); return; }
   _pendingFile = fileEl.files[0] || null;
+  if (_edit) { simpanEdit(); return; }
   document.getElementById('am-confirm-pw').value = '';
   document.getElementById('am-confirm-err').classList.remove('show');
   document.getElementById('modal-am-confirm').classList.add('open');
@@ -263,13 +336,7 @@ export function closeAttachmentModal() {
   if (_attachmentObjUrl) { URL.revokeObjectURL(_attachmentObjUrl); _attachmentObjUrl = null; }
 }
 
-export async function submitAmConfirmed() {
-  const pw       = document.getElementById('am-confirm-pw').value;
-  const ceEl     = document.getElementById('am-confirm-err');
-  const kirimBtn = document.querySelector('#modal-am-confirm .btn-primary');
-  ceEl.classList.remove('show');
-  if (!pw) { ceEl.textContent='Password wajib diisi.'; ceEl.classList.add('show'); return; }
-  kirimBtn.textContent='Memproses...'; kirimBtn.disabled=true;
+function amFormData() {
   const tanggal  = document.getElementById('am-tanggal').value;
   const jam      = document.getElementById('am-jam').value;
   const tipe     = document.getElementById('am-tipe').value;
@@ -280,7 +347,6 @@ export async function submitAmConfirmed() {
   formData.append('tanggal', tanggal);
   if (jam) formData.append('jam', jam);
   formData.append('tipe', tipe);
-  formData.append('password', pw);
   const jam2 = document.getElementById('am-jam2')?.value||'';
   // ganti_shift: shiftId||catatan_user (backend parse shiftId dari bagian pertama)
   // customer_visit: catatan||jam2=HH:MM jika ada scan kedua
@@ -289,6 +355,18 @@ export async function submitAmConfirmed() {
   else if (catatan) formData.append('catatan', catatan);
   if (_pendingBlob) formData.append('attachment', _pendingBlob, _pendingFileName);
   else if (_pendingFile) formData.append('attachment', _pendingFile);
+  return formData;
+}
+
+export async function submitAmConfirmed() {
+  const pw       = document.getElementById('am-confirm-pw').value;
+  const ceEl     = document.getElementById('am-confirm-err');
+  const kirimBtn = document.querySelector('#modal-am-confirm .btn-primary');
+  ceEl.classList.remove('show');
+  if (!pw) { ceEl.textContent='Password wajib diisi.'; ceEl.classList.add('show'); return; }
+  kirimBtn.textContent='Memproses...'; kirimBtn.disabled=true;
+  const formData = amFormData();
+  formData.append('password', pw);
   const orangLain = atasNama();
   if (orangLain) formData.append('pegawai_pin', orangLain);
   try {
@@ -298,11 +376,7 @@ export async function submitAmConfirmed() {
     closeAmConfirm();
     const okEl = document.getElementById('am-ok');
     okEl.textContent=json.message; okEl.classList.add('show');
-    document.getElementById('am-catatan').value='';
-    fileEl.value=''; _pendingFile = null; _pendingBlob = null; _pendingFileName = null;
-    document.getElementById('am-attachment-preview').style.display='none';
-    // kembali ke "saya sendiri" supaya isian berikutnya tidak salah orang
-    document.getElementById('am-for').value=''; applyAmMode();
+    resetAmForm();
     showToast(orangLain?'Tersimpan':'Terkirim', json.message);
     await loadMyRequests();
     if (state.authUser?.role==='admin') await loadAdminRequests();
@@ -346,7 +420,7 @@ export function debounceAmFilter() {
 
 export function populateAmAdminPinSelect() {
   const sel = document.getElementById('am-for');
-  if (sel) {
+  if (sel && !_edit) {
     const dipilih = sel.value;
     const sayaPin = String(state.authUser?.pegawai_pin||'');
     sel.innerHTML = `<option value="">${sayaPin?'Saya sendiri':'— pilih karyawan —'}</option>`
@@ -376,7 +450,7 @@ export async function loadAdminRequests() {
   try {
     const res  = await fetch(`/api/absensi-mandiri?status=${status}`, { headers:authHeaders() });
     const json = await res.json();
-    let data = json.data||[];
+    let data = _adminRows = json.data||[];
     if (nama)     data = data.filter(r => (r.nama||r.pegawai_pin).toLowerCase().includes(nama));
     if (tglDari)  data = data.filter(r => r.tanggal >= tglDari);
     if (tglSampai)data = data.filter(r => r.tanggal <= tglSampai);
@@ -389,7 +463,7 @@ export async function loadAdminRequests() {
         <td>${escHtml(r.tanggal)}</td>
         <td style="text-align:center">${r.jam?escHtml(r.jam.slice(0,5)):'-'}</td>
         <td><span style="white-space:nowrap">${escHtml(r.tipe_label)}</span></td>
-        <td style="font-size:12px;word-break:break-word">${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?escHtml(parts.join(' · ')):'-';})()}${r.review_catatan?`<div style="color:var(--accent);margin-top:2px">${escHtml(r.review_catatan)}</div>`:''}</td>
+        <td style="font-size:12px;word-break:break-word">${(()=>{const {note,jam2}=parseCatatan(r.tipe,r.catatan);const parts=[note,jam2?'Scan 2: '+jam2:''].filter(Boolean);return parts.length?escHtml(parts.join(' · ')):'-';})()}${r.review_catatan?`<div style="color:var(--accent);margin-top:2px">${escHtml(r.review_catatan)}</div>`:''}${r.riwayat_edit?`<div style="color:var(--text-muted);margin-top:4px;font-size:11px;white-space:pre-line">${escHtml(r.riwayat_edit)}</div>`:''}</td>
         <td style="text-align:center">${r.attachment_url?`<a href="#" onclick="openAttachmentModal('${_attachmentId(r)}','${r.attachment_ext||''}');return false" style="font-size:12px;color:var(--accent)">Lihat</a>`:'-'}</td>
         <td style="text-align:center"><span class="td-status ${r.status==='approved'?'status-hadir':r.status==='rejected'?'status-alpha':'status-terlambat'}" style="font-size:11px">
           ${r.status==='approved'?icon('check-circle')+' Disetujui':r.status==='rejected'?icon('x-circle')+' Ditolak':icon('hourglass')+' Menunggu'}
@@ -401,10 +475,14 @@ export async function loadAdminRequests() {
               <button class="btn btn-primary" style="font-size:11px;padding:4px 10px;flex:1" onclick="adminActionMandiri(${r.id},'approve')">${icon('check-circle')} Setuju</button>
               <button class="btn" style="font-size:11px;padding:4px 10px;flex:1;background:var(--danger);color:#fff;border:none;border-radius:8px;cursor:pointer" onclick="adminActionMandiri(${r.id},'reject')">${icon('x-circle')} Tolak</button>
             </div>
+            <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="editMandiri(${r.id})">${icon('edit')} Edit</button>
           </div>`:r.status==='approved'?`
           <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
             <span style="font-size:11px;color:var(--text-muted)">${r.reviewed_by?(()=>{const p=state.pegawaiList.find(p=>String(p.pin)===String(r.reviewed_by));return 'oleh '+escHtml(p?p.nama:r.reviewed_by);})():''}</span>
-            <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="revokeAndEditMandiri(${r.id})">${icon('edit')} Edit</button>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="editMandiri(${r.id})">${icon('edit')} Edit</button>
+              <button class="btn btn-ghost" style="font-size:11px;padding:3px 10px" onclick="revokeAndEditMandiri(${r.id})">Batalkan</button>
+            </div>
           </div>`:`<span style="font-size:11px;color:var(--text-muted)">${r.reviewed_by?(()=>{const p=state.pegawaiList.find(p=>String(p.pin)===String(r.reviewed_by));return 'oleh '+escHtml(p?p.nama:r.reviewed_by);})():''}</span>`}
         </td>
       </tr>`).join('')+'</tbody></table></div>';

@@ -63,6 +63,7 @@ class AbsensiMandiriTest extends TestCase
             $table->dateTime('reviewed_at')->nullable();
             $table->text('review_catatan')->nullable();
             $table->string('diisi_oleh', 100)->nullable();
+            $table->text('riwayat_edit')->nullable();
             $table->timestamps();
         });
 
@@ -199,7 +200,93 @@ class AbsensiMandiriTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
+    // ── Admin mengedit ──
+
+    public function test_edit_jam_mengganti_scan_dan_mencatat_nilai_lama(): void
+    {
+        $this->pada('2026-12-15');
+        $this->isikan(['jam' => '05:00'])->assertOk();
+        $id = DB::table('absensi_mandiri')->value('id');
+
+        $this->edit($id, ['jam' => '17:00', 'pegawai_pin' => 'B'])->assertOk();
+
+        $this->assertSame(['2026-11-20 17:00:00'], $this->scan());
+        $row = DB::table('absensi_mandiri')->first();
+        $this->assertSame(['A', 'approved'], [$row->pegawai_pin, $row->status]);
+        $this->assertStringContainsString('B: jam 05:00 → 17:00', $row->riwayat_edit);
+    }
+
+    public function test_edit_bentrok_jam_tidak_mengubah_apa_pun(): void
+    {
+        $this->pada('2026-12-15');
+        $this->isikan(['jam' => '05:00'])->assertOk();
+        $id = DB::table('absensi_mandiri')->value('id');
+        DB::table('att_log')->insert([
+            'sn' => 'MESIN', 'scan_date' => '2026-11-20 17:00:00', 'pin' => 'A',
+            'verifymode' => 1, 'inoutmode' => 1, 'reserved' => 0, 'work_code' => 0, 'att_id' => '0',
+        ]);
+        $catatan = $this->catatanScan();
+
+        $this->edit($id, ['jam' => '17:00'])->assertStatus(422);
+
+        $this->assertSame(['2026-11-20 05:00:00', '2026-11-20 17:00:00'], $this->scan());
+        $this->assertSame('05:00:00', DB::table('absensi_mandiri')->value('jam'));
+        $this->assertNull(DB::table('absensi_mandiri')->value('riwayat_edit'));
+        $this->assertSame($catatan, $this->catatanScan());
+    }
+
+    public function test_edit_pengajuan_pending_tidak_membuat_scan_dan_bisa_ganti_lampiran(): void
+    {
+        $this->pada('2026-12-15');
+        $id = $this->pending('pending');
+
+        $this->edit($id, ['tipe' => 'lembur', 'attachment' => UploadedFile::fake()->create('baru.pdf', 10)])->assertOk();
+
+        $row = DB::table('absensi_mandiri')->first();
+        $this->assertSame(['pending', 'lembur'], [$row->status, $row->tipe]);
+        Storage::disk('public')->assertExists($row->attachment);
+        $this->assertStringContainsString('lampiran diganti', $row->riwayat_edit);
+        $this->assertSame([], $this->scan());
+    }
+
+    public function test_edit_ditolak_untuk_non_admin_status_rejected_dan_tanpa_perubahan(): void
+    {
+        $this->pada('2026-12-15');
+        $id = $this->pending('pending');
+
+        $this->edit($id, ['jam' => '17:00'], 'token-a')->assertForbidden();
+        $this->edit($id, ['tanggal' => '2026-12-14', 'jam' => '08:00', 'catatan' => 'awal'])->assertStatus(422);
+
+        DB::table('absensi_mandiri')->update(['status' => 'rejected']);
+        $this->edit($id, ['jam' => '17:00'])->assertStatus(422);
+        $this->assertSame('08:00:00', DB::table('absensi_mandiri')->value('jam'));
+    }
+
     // ── helpers ──
+
+    private function pending(string $status): int
+    {
+        return DB::table('absensi_mandiri')->insertGetId([
+            'pegawai_pin' => 'A', 'tanggal' => '2026-12-14', 'jam' => '08:00:00', 'tipe' => 'lupa',
+            'catatan' => 'awal', 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function edit(int $id, array $ubah, string $token = 'token-b')
+    {
+        $row = DB::table('absensi_mandiri')->where('id', $id)->first();
+
+        return $this->withToken($token)->post("/api/absensi-mandiri/$id/edit", array_merge([
+            'tanggal' => $row->tanggal, 'tipe' => $row->tipe, 'jam' => substr((string) $row->jam, 0, 5), 'catatan' => $row->catatan,
+        ], $ubah));
+    }
+
+    private function catatanScan(): array
+    {
+        $this->muatUlangSettings();
+
+        return SettingsManager::get('scan_notes', []);
+    }
 
     private function isikan(array $ubah = [], string $token = 'token-b')
     {

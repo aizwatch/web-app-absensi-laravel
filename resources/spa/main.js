@@ -61,7 +61,7 @@ import {
   toggleAmFields, previewAttachment, initAbsensiMandiri,
   submitAbsensiMandiri, closeAmConfirm, submitAmConfirmed,
   loadMyRequests, loadAdminRequests, adminActionMandiri, revokeAndEditMandiri,
-  updatePendingBadge, populateAmAdminPinSelect, debounceAmFilter, applyAmMode,
+  updatePendingBadge, populateAmAdminPinSelect, debounceAmFilter, applyAmMode, editMandiri, batalEditMandiri,
   openAttachmentModal, closeAttachmentModal,
 } from './absensi-mandiri.js';
 
@@ -180,7 +180,7 @@ Object.assign(window, {
   renderCutoutList, uploadCutout, deleteCutout,
 
   // admin page
-  applyAmMode,
+  applyAmMode, editMandiri, batalEditMandiri,
   openAdminModal, closeAdminModal, showAdminSection, switchAdminStab, toggleAdminNav,
   adminLoadScans, adminEditScanRow, adminCancelScanRow, adminSaveScan, adminDeleteScan,
   adminEditPegawaiRow, adminCancelPegawaiRow, adminSavePegawai,

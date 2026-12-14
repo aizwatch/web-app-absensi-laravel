@@ -144,6 +144,92 @@ class AbsensiMandiriController extends Controller
         return response()->json(['success' => true, 'message' => 'Tersimpan dan langsung disetujui']);
     }
 
+    /** POST /api/absensi-mandiri/{id}/edit — admin mengoreksi pengajuan; karyawannya tidak bisa diganti */
+    public function update(Request $request, int $id)
+    {
+        $auth = $request->attributes->get('auth_user');
+        $row  = DB::table('absensi_mandiri')->where('id', $id)->first();
+
+        if (! $row) {
+            $this->tolak('Request tidak ditemukan', 404);
+        }
+        if (! in_array($row->status, ['pending', 'approved'])) {
+            $this->tolak('Pengajuan yang ditolak tidak bisa diedit, isi yang baru');
+        }
+
+        [$tanggal, $tipe, $jam, $catatan] = $this->bacaIsian($request);
+        $this->cekBatasAdmin($tanggal);
+        $this->cekKuotaLupa($row->pegawai_pin, $tipe, $id);
+
+        $perubahan = [];
+        foreach ([
+            'tanggal' => [$row->tanggal, $tanggal],
+            'tipe'    => [self::$TIPE_LABEL[$row->tipe] ?? $row->tipe, self::$TIPE_LABEL[$tipe]],
+            'jam'     => [substr((string) $row->jam, 0, 5) ?: '-', substr((string) $jam, 0, 5) ?: '-'],
+            'catatan' => [(string) $row->catatan, $catatan],
+        ] as $kolom => [$lama, $baru]) {
+            if ($lama !== $baru) {
+                $perubahan[] = "{$kolom} {$lama} → {$baru}";
+            }
+        }
+        if (! $perubahan && ! $request->hasFile('attachment')) {
+            $this->tolak('Tidak ada perubahan');
+        }
+
+        // Lampiran lama sengaja tidak dihapus: bukti asli tetap bisa ditelusuri dari riwayat.
+        $lampiranBaru = $this->simpanLampiran($request);
+        if ($lampiranBaru) {
+            $perubahan[] = 'lampiran diganti (lama: ' . ($row->attachment ?: '-') . ')';
+        }
+
+        $baris = now()->format('Y-m-d H:i') . " {$auth->name}: " . implode('; ', $perubahan);
+        $data  = [
+            'tanggal'      => $tanggal,
+            'jam'          => $jam,
+            'tipe'         => $tipe,
+            'catatan'      => $catatan ?: null,
+            'attachment'   => $lampiranBaru ?: $row->attachment,
+            'riwayat_edit' => trim($row->riwayat_edit . "\n" . $baris),
+            'updated_at'   => now(),
+        ];
+
+        // settings.json ada di luar transaksi database, jadi dipulihkan sendiri bila efek baru gagal.
+        $pengaturan = [
+            'scan_notes'      => SettingsManager::get('scan_notes', []),
+            'daily_overrides' => SettingsManager::get('daily_overrides', []),
+        ];
+
+        try {
+            DB::transaction(function () use ($row, $id, $data, $auth) {
+                $disetujui = $row->status === 'approved';
+                if ($disetujui) {
+                    $this->undoEffect($row);
+                }
+                $updated = DB::table('absensi_mandiri')->where('id', $id)->where('status', $row->status)->update($data);
+                if (! $updated) {
+                    throw new \RuntimeException('Request sudah diproses, muat ulang daftar');
+                }
+                if ($disetujui) {
+                    $this->applyEffect(DB::table('absensi_mandiri')->where('id', $id)->first(), $auth->username);
+                }
+            });
+        } catch (\Throwable $e) {
+            foreach ($pengaturan as $key => $nilai) {
+                SettingsManager::set($key, $nilai);
+            }
+            SettingsManager::save();
+            if ($lampiranBaru) {
+                Storage::disk('public')->delete($lampiranBaru);
+            }
+            if ($e::class === \RuntimeException::class) {
+                $this->tolak($e->getMessage());
+            }
+            throw $e;
+        }
+
+        return response()->json(['success' => true, 'message' => 'Perubahan tersimpan']);
+    }
+
     /** GET /api/absensi-mandiri/mine — request milik karyawan yg login */
     public function myRequests(Request $request)
     {
