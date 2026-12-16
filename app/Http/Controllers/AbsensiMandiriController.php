@@ -115,6 +115,7 @@ class AbsensiMandiriController extends Controller
             DB::transaction(function () use ($auth, $pin, $tanggal, $tipe, $jam, $catatan, $attachmentPath) {
                 $this->kunciPegawai($pin);
                 $this->cekKuotaLupa($pin, $tipe);
+                SettingsManager::load();
 
                 $id = DB::table('absensi_mandiri')->insertGetId([
                     'pegawai_pin' => $pin,
@@ -195,21 +196,27 @@ class AbsensiMandiriController extends Controller
         ];
 
         // settings.json ada di luar transaksi database, jadi dipulihkan sendiri bila efek baru gagal.
-        $pengaturan = [
-            'scan_notes'      => SettingsManager::get('scan_notes', []),
-            'daily_overrides' => SettingsManager::get('daily_overrides', []),
-        ];
+        $pengaturan = null;
 
         try {
-            DB::transaction(function () use ($row, $id, $data, $auth, $tipe) {
+            DB::transaction(function () use ($row, $id, $data, $auth, $tipe, &$pengaturan) {
                 $this->kunciPegawai($row->pegawai_pin);
-                $this->cekKuotaLupa($row->pegawai_pin, $tipe, $id);
-
-                $disetujui = $row->status === 'approved';
-                if ($disetujui) {
-                    $this->undoEffect($row);
+                $seg = DB::table('absensi_mandiri')->where('id', $id)->lockForUpdate()->first();
+                if (! $seg || ! in_array($seg->status, ['pending', 'approved'], true)) {
+                    throw new \RuntimeException('Request sudah diproses, muat ulang daftar');
                 }
-                $updated = DB::table('absensi_mandiri')->where('id', $id)->where('status', $row->status)->update($data);
+                $this->cekKuotaLupa($seg->pegawai_pin, $tipe, $id);
+                SettingsManager::load();
+                $pengaturan = [
+                    'scan_notes'      => SettingsManager::get('scan_notes', []),
+                    'daily_overrides' => SettingsManager::get('daily_overrides', []),
+                ];
+
+                $disetujui = $seg->status === 'approved';
+                if ($disetujui) {
+                    $this->undoEffect($seg);
+                }
+                $updated = DB::table('absensi_mandiri')->where('id', $id)->where('status', $seg->status)->update($data);
                 if (! $updated) {
                     throw new \RuntimeException('Request sudah diproses, muat ulang daftar');
                 }
@@ -218,12 +225,17 @@ class AbsensiMandiriController extends Controller
                 }
             });
         } catch (\Throwable $e) {
-            foreach ($pengaturan as $key => $nilai) {
-                SettingsManager::set($key, $nilai);
-            }
-            SettingsManager::save();
             if ($lampiranBaru) {
                 Storage::disk('public')->delete($lampiranBaru);
+            }
+            if ($e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+                throw $e;
+            }
+            if ($pengaturan !== null) {
+                foreach ($pengaturan as $key => $nilai) {
+                    SettingsManager::set($key, $nilai);
+                }
+                SettingsManager::save();
             }
             if ($e::class === \RuntimeException::class) {
                 $this->tolak($e->getMessage());
@@ -292,9 +304,17 @@ class AbsensiMandiriController extends Controller
         // Ubah status + terapkan efek dalam satu transaksi: kalau efek gagal, status
         // tetap pending dan insert att_log yang sudah jalan ikut di-rollback.
         try {
-            DB::transaction(function () use ($row, $id, $auth, $request) {
-                $this->kunciPegawai($row->pegawai_pin);
-                $this->cekKuotaLupa($row->pegawai_pin, $row->tipe);
+            DB::transaction(function () use ($id, $auth, $request) {
+                $awal = DB::table('absensi_mandiri')->where('id', $id)->first();
+                if (! $awal) {
+                    throw new \RuntimeException('Request tidak ditemukan');
+                }
+                $this->kunciPegawai($awal->pegawai_pin);
+                $seg = DB::table('absensi_mandiri')->where('id', $id)->lockForUpdate()->first();
+                if (! $seg || $seg->status !== 'pending') {
+                    throw new \RuntimeException('Request sudah diproses');
+                }
+                $this->cekKuotaLupa($seg->pegawai_pin, $seg->tipe);
 
                 // Update bersyarat status=pending → cegah double approve (klik ganda / 2 admin)
                 $updated = DB::table('absensi_mandiri')
@@ -310,11 +330,20 @@ class AbsensiMandiriController extends Controller
                     throw new \RuntimeException('Request sudah diproses');
                 }
 
-                $this->applyEffect($row, $auth->username);
+                SettingsManager::load();
+                $this->applyEffect($seg, $auth->username);
             });
         } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
             throw $e;
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true)) {
+                return response()->json(['success' => false, 'message' => 'Sedang diproses, coba lagi'], 409);
+            }
+            throw $e;
         } catch (\RuntimeException $e) {
+            if ($e::class !== \RuntimeException::class) {
+                throw $e;
+            }
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
 
@@ -373,18 +402,30 @@ class AbsensiMandiriController extends Controller
                     throw new \RuntimeException('Hanya request yang sudah disetujui yang bisa dibatalkan');
                 }
 
+                SettingsManager::load();
                 $this->undoEffect($seg);
-                DB::table('absensi_mandiri')->where('id', $id)->where('status', 'approved')->update([
+                $updated = DB::table('absensi_mandiri')->where('id', $id)->where('status', 'approved')->update([
                     'status'        => 'pending',
                     'reviewed_by'   => null,
                     'reviewed_at'   => null,
                     'review_catatan'=> null,
                     'updated_at'    => now(),
                 ]);
+                if (! $updated) {
+                    throw new \RuntimeException('Request sudah diproses, muat ulang daftar');
+                }
             });
         } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
             throw $e;
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true)) {
+                return response()->json(['success' => false, 'message' => 'Sedang diproses, coba lagi'], 409);
+            }
+            throw $e;
         } catch (\RuntimeException $e) {
+            if ($e::class !== \RuntimeException::class) {
+                throw $e;
+            }
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
 
@@ -446,7 +487,7 @@ class AbsensiMandiriController extends Controller
             str_starts_with((string) ($o['id'] ?? ''), 'am_')
             && ($o['tanggal'] ?? '') === $tanggal
             && ($o['tipe'] ?? '') === $tipe
-            && in_array($pin, array_map('strval', (array) ($o['berlaku_untuk'] ?? [])), true)
+            && in_array($pin, array_map('strval', array_filter((array) ($o['berlaku_untuk'] ?? []), 'is_scalar')), true)
         ));
         SettingsManager::set('daily_overrides', array_values($overrides));
     }

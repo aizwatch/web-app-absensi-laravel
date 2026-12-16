@@ -14,6 +14,7 @@ export function saveAuthSession(token, user) {
 export function clearAuthSession() {
   state.authToken = null;
   state.authUser  = null;
+  state.liveTanggal = null;
   localStorage.removeItem('_auth');
 }
 

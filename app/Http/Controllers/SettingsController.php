@@ -46,7 +46,13 @@ class SettingsController extends Controller
             SettingsManager::set('holidays', array_values(array_filter($data['holidays'], fn($h) => !empty($h['tanggal']))));
 
         if (isset($data['daily_overrides']) && is_array($data['daily_overrides'])) {
-            $new = array_values(array_filter($data['daily_overrides'], fn($o) => !empty($o['tanggal'])));
+            $new = array_values(array_filter($data['daily_overrides'], fn($o) => is_array($o) && !empty($o['tanggal'])));
+            foreach ($new as &$o) {
+                if (isset($o['berlaku_untuk']) && is_array($o['berlaku_untuk'])) {
+                    $o['berlaku_untuk'] = array_values(array_map('strval', array_filter($o['berlaku_untuk'], 'is_scalar')));
+                }
+            }
+            unset($o);
             SettingsManager::set('daily_overrides', $this->syncPulangAwalScans($new));
         }
 

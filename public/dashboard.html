@@ -291,6 +291,7 @@ async function loadSettings(){
       fetch('/api/pegawai', { headers: authHeaders() }),
       fetch('/api/settings', { headers: authHeaders() }),
     ]);
+    if (!resPeg.ok || !resCfg.ok) throw new Error(resPeg.status === 401 || resCfg.status === 401 ? 'Sesi login tidak ditemukan' : 'Gagal memuat konfigurasi');
     const pegJson = await resPeg.json();
     const cfgJson = await resCfg.json();
     _pegawaiList = (pegJson.data||[]).map(p=>({pin:String(p.pin),nama:p.nama}));
@@ -314,6 +315,7 @@ function populateEmpDropdowns(){
 async function loadHarian(){
   try {
     const res=await fetch('/api/absensi/hari-ini', { headers: authHeaders() });
+    if (!res.ok) throw new Error(res.status === 401 ? 'Sesi login tidak ditemukan' : 'HTTP '+res.status);
     const json=await res.json();
     renderHarian(json.data||[]);
     document.getElementById('d-notice-harian').style.display='none';
@@ -453,10 +455,11 @@ async function loadBulanan(){
   document.getElementById('bul-body').innerHTML='<tr><td colspan="8" class="d-empty">Memuat...</td></tr>';
   try {
     const res=await fetch(`/api/absensi/filter?tanggal_dari=${dari}&tanggal_sampai=${sampai}`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(res.status === 401 ? 'Sesi login tidak ditemukan' : res.status === 403 ? 'Butuh login admin' : 'HTTP '+res.status);
     const json=await res.json();
     renderBulanan(json.data||[],tahun,mo,pinFil);
   } catch(e){
-    document.getElementById('bul-body').innerHTML='<tr><td colspan="8" class="d-empty" style="color:#ef4444">Gagal memuat data</td></tr>';
+    document.getElementById('bul-body').innerHTML=`<tr><td colspan="8" class="d-empty" style="color:#ef4444">Gagal memuat data: ${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -483,10 +486,11 @@ async function loadTahunan(){
   document.getElementById('thn-body').innerHTML='<tr><td colspan="15" class="d-empty">Memuat data satu tahun...</td></tr>';
   try {
     const res=await fetch(`/api/absensi/filter?tanggal_dari=${tahun}-01-01&tanggal_sampai=${tahun}-12-31`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(res.status === 401 ? 'Sesi login tidak ditemukan' : res.status === 403 ? 'Butuh login admin' : 'HTTP '+res.status);
     const json=await res.json();
     renderTahunan(json.data||[],tahun,pinFil);
   } catch(e){
-    document.getElementById('thn-body').innerHTML='<tr><td colspan="15" class="d-empty" style="color:#ef4444">Gagal memuat data</td></tr>';
+    document.getElementById('thn-body').innerHTML=`<tr><td colspan="15" class="d-empty" style="color:#ef4444">Gagal memuat data: ${esc(e.message)}</td></tr>`;
   }
 }
 

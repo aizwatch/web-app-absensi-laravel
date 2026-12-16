@@ -161,10 +161,15 @@ class AbsensiService
     public static function getActiveOverride(string $pin, string $tanggal, array $settings): ?array
     {
         foreach ($settings['daily_overrides'] ?? [] as $o) {
+            if (! is_array($o)) continue;
             if (($o['tipe'] ?? '') === 'absen_inject') continue;
             if (($o['tanggal'] ?? '') !== $tanggal) continue;
             if (($o['berlaku_untuk'] ?? '') === 'semua') return $o;
-            if (is_array($o['berlaku_untuk'] ?? null) && in_array((string)$pin, array_map('strval', $o['berlaku_untuk']), true)) return $o;
+            $berlaku = $o['berlaku_untuk'] ?? null;
+            if (is_array($berlaku)) {
+                $pins = array_map('strval', array_filter($berlaku, 'is_scalar'));
+                if (in_array((string)$pin, $pins, true)) return $o;
+            }
         }
         return null;
     }

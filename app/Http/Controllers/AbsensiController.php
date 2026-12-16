@@ -9,9 +9,24 @@ use Illuminate\Support\Facades\DB;
 
 class AbsensiController extends Controller
 {
-    public function hariIni()
+    public function hariIni(Request $request)
     {
         $data = AbsensiService::getAttLogGroupedToday();
+        $auth = $request->attributes->get('auth_user');
+        if (($auth->role ?? '') !== 'admin') {
+            $pin = (string) ($auth->pegawai_pin ?? '');
+            foreach ($data as &$row) {
+                if ((string) ($row['pin'] ?? '') === $pin) {
+                    continue;
+                }
+                $row['catatan'] = null;
+                if (isset($row['override']) && is_array($row['override']) && is_string($row['override']['nama'] ?? null)) {
+                    $row['override']['nama'] = explode(' — ', $row['override']['nama'], 2)[0];
+                }
+            }
+            unset($row);
+        }
+
         return response()->json(['success' => true, 'data' => $data, 'total' => count($data)]);
     }
 
@@ -144,6 +159,8 @@ class AbsensiController extends Controller
 
     private function bulanValid(mixed $bulan): bool
     {
-        return is_string($bulan) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $bulan) === 1;
+        return is_string($bulan)
+            && preg_match('/^\d{4}-(0[1-9]|1[0-2])\z/', $bulan) === 1
+            && (int) substr($bulan, 0, 4) > 0;
     }
 }

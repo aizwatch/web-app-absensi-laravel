@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Services\AbsensiService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -193,6 +194,73 @@ class AuthTokenExpiryTest extends TestCase
         $this->assertSame('Tidak punya akses', $this->json($res)['message'] ?? null);
 
         $this->assertSame(200, $this->api('GET', "/api/absensi-mandiri/$id/attachment", [], 'tok-admin')->getStatusCode());
+    }
+
+    public function test_login_memberi_pesan_sama_untuk_user_tidak_ada_dan_password_salah(): void
+    {
+        $this->insertPegawai('A', null, null, Hash::make('secret'));
+
+        $salah = $this->api('POST', '/api/auth/login', ['username' => 'A', 'password' => 'salah']);
+        $tidakAda = $this->api('POST', '/api/auth/login', ['username' => 'ZZZ', 'password' => 'x']);
+
+        $this->assertSame(401, $salah->getStatusCode());
+        $this->assertSame(401, $tidakAda->getStatusCode());
+        $this->assertSame($this->json($salah)['message'], $this->json($tidakAda)['message']);
+        $this->assertSame('Username atau password salah', $this->json($tidakAda)['message']);
+    }
+
+    public function test_must_change_password_hanya_boleh_endpoint_allowlist(): void
+    {
+        $this->insertPegawai('A', 'tok-a', null);
+        DB::table('pegawai')->where('pegawai_pin', 'A')->update(['must_change_password' => true]);
+
+        $this->assertSame(200, $this->api('GET', '/api/auth/me', [], 'tok-a')->getStatusCode());
+        $this->assertSame(403, $this->api('GET', '/api/absensi/hari-ini', [], 'tok-a')->getStatusCode());
+    }
+
+    public function test_karyawan_hanya_bisa_baca_pin_sendiri_dan_bulan_valid(): void
+    {
+        $this->insertPegawai('A', 'tok-a', null);
+        $this->insertPegawai('B', 'tok-b', null);
+
+        $this->assertSame(403, $this->api('GET', '/api/absensi/karyawan/B?bulan=2026-12', [], 'tok-a')->getStatusCode());
+        $this->assertSame(422, $this->api('GET', '/api/absensi/karyawan/A?bulan=abc', [], 'tok-a')->getStatusCode());
+        $this->assertSame(422, $this->api('GET', '/api/absensi/karyawan/A?bulan=2026-13', [], 'tok-a')->getStatusCode());
+        $this->assertSame(422, $this->api('GET', '/api/absensi/karyawan/A?bulan=0000-01', [], 'tok-a')->getStatusCode());
+    }
+
+    public function test_webhook_menolak_cloud_id_boolean_dan_tipe_tidak_valid(): void
+    {
+        $bool = $this->api('POST', '/api/webhook/fingerspot', [
+            'type' => 'attlog',
+            'cloud_id' => true,
+            'data' => ['pin' => 'A', 'scan' => '2026-12-16 08:00:00'],
+        ]);
+        $this->assertSame(400, $bool->getStatusCode());
+
+        $type = $this->api('POST', '/api/webhook/fingerspot', [
+            'type' => ['attlog'],
+            'cloud_id' => '12345',
+            'data' => ['pin' => 'A', 'scan' => '2026-12-16 08:00:00'],
+        ]);
+        $this->assertSame(400, $type->getStatusCode());
+    }
+
+    public function test_override_pin_strict_dan_tahan_berlaku_untuk_rusak(): void
+    {
+        $settings = ['daily_overrides' => [[
+            'tanggal'       => '2026-12-01',
+            'nama'          => 'Test',
+            'berlaku_untuk' => ['1'],
+        ]]];
+        $this->assertNull(AbsensiService::getActiveOverride('01', '2026-12-01', $settings));
+
+        $rusak = ['daily_overrides' => [[
+            'tanggal'       => '2026-12-01',
+            'nama'          => 'Test',
+            'berlaku_untuk' => [['nested']],
+        ]]];
+        $this->assertNull(AbsensiService::getActiveOverride('A', '2026-12-01', $rusak));
     }
 
     private function insertPegawai(string $pin, ?string $token, ?Carbon $expires, ?string $password = null): void

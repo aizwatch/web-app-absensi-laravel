@@ -27,16 +27,17 @@ class WebhookController extends Controller
 
     protected function logWebhook(string $status, array $payload, string $note = ''): void
     {
-        $data = $payload['data'] ?? [];
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $v = fn ($value) => is_scalar($value) ? (string) $value : '-';
         Log::channel('webhook')->info(sprintf(
             '%s | cloud_id=%s type=%s pin=%s scan=%s verify=%s status_scan=%s%s',
             $status,
-            $payload['cloud_id'] ?? '-',
-            $payload['type'] ?? '-',
-            $data['pin'] ?? '-',
-            $data['scan'] ?? '-',
-            $data['verify'] ?? '-',
-            $data['status_scan'] ?? '-',
+            $v($payload['cloud_id'] ?? '-'),
+            $v($payload['type'] ?? '-'),
+            $v($data['pin'] ?? '-'),
+            $v($data['scan'] ?? '-'),
+            $v($data['verify'] ?? '-'),
+            $v($data['status_scan'] ?? '-'),
             $note ? ' | ' . $note : ''
         ));
     }
@@ -62,7 +63,10 @@ class WebhookController extends Controller
             // Callback perintah (get_userinfo, set_userinfo, ...) disimpan untuk menu Admin → Privilege User di Mesin.
             // File berisi template sidik jari: tidak pernah dikirim ke browser (lihat SyncController::deviceUserShow).
             $pin = is_array($data) ? preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($data['pin'] ?? '')) : '';
-            if ($pin !== '') Storage::put("fingerspot/{$type}_{$cloudId}_{$pin}.json", json_encode(['at' => now()->toDateTimeString(), 'data' => $data]));
+            $safeType = preg_replace('/[^A-Za-z0-9_-]/', '', $type);
+            if ($pin !== '' && $safeType !== '') {
+                Storage::put("fingerspot/{$safeType}_{$cloudId}_{$pin}.json", json_encode(['at' => now()->toDateTimeString(), 'data' => $data]));
+            }
             $this->logWebhook('IGNORED', $payload, "type '{$type}' diabaikan");
             return response()->json(['success' => true, 'message' => "Type '{$type}' diabaikan"]);
         }
