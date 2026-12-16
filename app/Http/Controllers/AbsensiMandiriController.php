@@ -109,11 +109,13 @@ class AbsensiMandiriController extends Controller
             $this->tolak('Catatan (alasan) wajib diisi');
         }
 
-        $this->cekKuotaLupa($pin, $tipe);
         $attachmentPath = $this->simpanLampiran($request);
 
         try {
             DB::transaction(function () use ($auth, $pin, $tanggal, $tipe, $jam, $catatan, $attachmentPath) {
+                $this->kunciPegawai($pin);
+                $this->cekKuotaLupa($pin, $tipe);
+
                 $id = DB::table('absensi_mandiri')->insertGetId([
                     'pegawai_pin' => $pin,
                     'tanggal'     => $tanggal,
@@ -159,7 +161,6 @@ class AbsensiMandiriController extends Controller
 
         [$tanggal, $tipe, $jam, $catatan] = $this->bacaIsian($request);
         $this->cekBatasAdmin($tanggal);
-        $this->cekKuotaLupa($row->pegawai_pin, $tipe, $id);
 
         $perubahan = [];
         foreach ([
@@ -200,7 +201,10 @@ class AbsensiMandiriController extends Controller
         ];
 
         try {
-            DB::transaction(function () use ($row, $id, $data, $auth) {
+            DB::transaction(function () use ($row, $id, $data, $auth, $tipe) {
+                $this->kunciPegawai($row->pegawai_pin);
+                $this->cekKuotaLupa($row->pegawai_pin, $tipe, $id);
+
                 $disetujui = $row->status === 'approved';
                 if ($disetujui) {
                     $this->undoEffect($row);
@@ -285,13 +289,13 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => false, 'message' => 'Request sudah diproses'], 422);
         }
 
-        // Kuota diperiksa lagi: beberapa pengajuan pending bisa lolos saat diajukan.
-        $this->cekKuotaLupa($row->pegawai_pin, $row->tipe);
-
         // Ubah status + terapkan efek dalam satu transaksi: kalau efek gagal, status
         // tetap pending dan insert att_log yang sudah jalan ikut di-rollback.
         try {
             DB::transaction(function () use ($row, $id, $auth, $request) {
+                $this->kunciPegawai($row->pegawai_pin);
+                $this->cekKuotaLupa($row->pegawai_pin, $row->tipe);
+
                 // Update bersyarat status=pending → cegah double approve (klik ganda / 2 admin)
                 $updated = DB::table('absensi_mandiri')
                     ->where('id', $id)->where('status', 'pending')
@@ -308,6 +312,8 @@ class AbsensiMandiriController extends Controller
 
                 $this->applyEffect($row, $auth->username);
             });
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
         } catch (\RuntimeException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         }
@@ -328,13 +334,20 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => false, 'message' => 'Request sudah diproses'], 422);
         }
 
-        DB::table('absensi_mandiri')->where('id', $id)->update([
-            'status'        => 'rejected',
-            'reviewed_by'   => $auth->username,
-            'reviewed_at'   => now(),
-            'review_catatan'=> $request->input('catatan'),
-            'updated_at'    => now(),
-        ]);
+        $affected = DB::table('absensi_mandiri')
+            ->where('id', $id)
+            ->where('status', 'pending')
+            ->update([
+                'status'        => 'rejected',
+                'reviewed_by'   => $auth->username,
+                'reviewed_at'   => now(),
+                'review_catatan'=> $request->input('catatan'),
+                'updated_at'    => now(),
+            ]);
+
+        if (! $affected) {
+            return response()->json(['success' => false, 'message' => 'Request sudah diproses'], 422);
+        }
 
         return response()->json(['success' => true, 'message' => 'Ditolak']);
     }
@@ -352,15 +365,28 @@ class AbsensiMandiriController extends Controller
             return response()->json(['success' => false, 'message' => 'Hanya request yang sudah disetujui yang bisa dibatalkan'], 422);
         }
 
-        $this->undoEffect($row);
+        try {
+            DB::transaction(function () use ($id, $row) {
+                $this->kunciPegawai($row->pegawai_pin);
+                $seg = DB::table('absensi_mandiri')->where('id', $id)->lockForUpdate()->first();
+                if (! $seg || $seg->status !== 'approved') {
+                    throw new \RuntimeException('Hanya request yang sudah disetujui yang bisa dibatalkan');
+                }
 
-        DB::table('absensi_mandiri')->where('id', $id)->update([
-            'status'        => 'pending',
-            'reviewed_by'   => null,
-            'reviewed_at'   => null,
-            'review_catatan'=> null,
-            'updated_at'    => now(),
-        ]);
+                $this->undoEffect($seg);
+                DB::table('absensi_mandiri')->where('id', $id)->where('status', 'approved')->update([
+                    'status'        => 'pending',
+                    'reviewed_by'   => null,
+                    'reviewed_at'   => null,
+                    'review_catatan'=> null,
+                    'updated_at'    => now(),
+                ]);
+            });
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
 
         return response()->json(['success' => true, 'message' => 'Persetujuan dibatalkan, silakan setujui ulang dengan data yang benar']);
     }
@@ -420,7 +446,7 @@ class AbsensiMandiriController extends Controller
             str_starts_with((string) ($o['id'] ?? ''), 'am_')
             && ($o['tanggal'] ?? '') === $tanggal
             && ($o['tipe'] ?? '') === $tipe
-            && in_array($pin, array_map('strval', (array) ($o['berlaku_untuk'] ?? [])))
+            && in_array($pin, array_map('strval', (array) ($o['berlaku_untuk'] ?? [])), true)
         ));
         SettingsManager::set('daily_overrides', array_values($overrides));
     }
@@ -487,7 +513,53 @@ class AbsensiMandiriController extends Controller
             $this->tolak('Scan 2 tidak boleh sama dengan Scan 1');
         }
 
+        if ($tipe === 'ganti_shift') {
+            $shiftId = trim(explode('||', $catatan, 2)[0]);
+            if ($this->gantiShiftData($shiftId) === null) {
+                $this->tolak('Shift pengganti tidak valid');
+            }
+        }
+
         return [$tanggal, $tipe, $jam, $catatan];
+    }
+
+    /** Lock baris pegawai agar approval dan kuota per karyawan diproses berurutan. */
+    private function kunciPegawai(string $pin): void
+    {
+        DB::table('pegawai')->where('pegawai_pin', $pin)->lockForUpdate()->first(['pegawai_pin']);
+    }
+
+    private function gantiShiftData(string $shiftId): ?array
+    {
+        // Static presets — embed shift_data directly (tidak bergantung settings shifts)
+        $presets = [
+            'setengah_pagi_preset' => [
+                'id'                  => 'setengah_pagi_preset',
+                'nama'                => 'Setengah Hari (masuk pagi)',
+                'jam_masuk'           => '08:00',
+                'batas_terlambat'     => '08:06',
+                'batas_setengah_hari' => '',
+                'jam_pulang'          => '11:00',
+                'hari_kerja'          => [1,2,3,4,5,6],
+            ],
+            'setengah_siang_preset' => [
+                'id'                  => 'setengah_siang_preset',
+                'nama'                => 'Setengah Hari (masuk siang)',
+                'jam_masuk'           => '10:50',
+                'batas_terlambat'     => '',
+                'batas_setengah_hari' => '',
+                'jam_pulang'          => '17:00',
+                'hari_kerja'          => [1,2,3,4,5,6],
+            ],
+        ];
+
+        $shiftData = $presets[$shiftId] ?? null;
+        if (! $shiftData) {
+            $shifts    = SettingsManager::get('shifts', []);
+            $shiftData = collect($shifts)->firstWhere('id', $shiftId);
+        }
+
+        return $shiftData ?: null;
     }
 
     /** Tipe 'lupa' dibatasi LUPA_QUOTA approved per karyawan (lifetime, tanpa reset) */
@@ -651,37 +723,9 @@ class AbsensiMandiriController extends Controller
             SettingsManager::save();
 
         } elseif ($row->tipe === 'ganti_shift') {
-            $parts   = explode('||', $row->catatan ?? '', 2);
-            $shiftId = trim($parts[0]);
-
-            // Static presets — embed shift_data directly (tidak bergantung settings shifts)
-            $presets = [
-                'setengah_pagi_preset' => [
-                    'id'                  => 'setengah_pagi_preset',
-                    'nama'                => 'Setengah Hari (masuk pagi)',
-                    'jam_masuk'           => '08:00',
-                    'batas_terlambat'     => '08:06',
-                    'batas_setengah_hari' => '',
-                    'jam_pulang'          => '11:00',
-                    'hari_kerja'          => [1,2,3,4,5,6],
-                ],
-                'setengah_siang_preset' => [
-                    'id'                  => 'setengah_siang_preset',
-                    'nama'                => 'Setengah Hari (masuk siang)',
-                    'jam_masuk'           => '10:50',
-                    'batas_terlambat'     => '',
-                    'batas_setengah_hari' => '',
-                    'jam_pulang'          => '17:00',
-                    'hari_kerja'          => [1,2,3,4,5,6],
-                ],
-            ];
-
-            $shiftData = $presets[$shiftId] ?? null;
-            if (!$shiftData) {
-                // fallback: cari di settings
-                $shifts    = SettingsManager::get('shifts', []);
-                $shiftData = collect($shifts)->firstWhere('id', $shiftId);
-            }
+            $parts     = explode('||', $row->catatan ?? '', 2);
+            $shiftId   = trim($parts[0]);
+            $shiftData = $this->gantiShiftData($shiftId);
 
             $overrides = SettingsManager::get('daily_overrides', []);
             $entry = [

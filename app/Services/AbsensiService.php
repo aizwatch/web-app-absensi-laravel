@@ -164,7 +164,7 @@ class AbsensiService
             if (($o['tipe'] ?? '') === 'absen_inject') continue;
             if (($o['tanggal'] ?? '') !== $tanggal) continue;
             if (($o['berlaku_untuk'] ?? '') === 'semua') return $o;
-            if (is_array($o['berlaku_untuk'] ?? null) && in_array((string)$pin, $o['berlaku_untuk'])) return $o;
+            if (is_array($o['berlaku_untuk'] ?? null) && in_array((string)$pin, array_map('strval', $o['berlaku_untuk']), true)) return $o;
         }
         return null;
     }

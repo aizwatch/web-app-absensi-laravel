@@ -675,10 +675,10 @@ export function renderOverridesTable() {
     const label=d.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
     const alasanIcons={lembur:icon('moon'),sakit:icon('hospital'),customer_visit:icon('car'),setengah_hari_pagi:icon('sunrise'),setengah_hari_siang:icon('cloud-sun')};
     const tipeLabel=o.tipe==='pulang_awal'
-      ?`${icon('clock')} Pulang ${o.jam_pulang}`
+      ?`${icon('clock')} Pulang ${escHtml(o.jam_pulang||'')}`
       :o.tipe==='absen_inject'
-        ?`${alasanIcons[o.alasan]||icon('file-text')} ${o.nama}${o.jam_masuk?' ('+o.jam_masuk+'→'+o.jam_pulang+')':o.jam_pulang?' (→'+o.jam_pulang+')':''} <span style="font-size:10px;color:var(--text-muted)">[inject]</span>`
-        :`${icon('refresh-cw')} ${state.appShifts.find(s=>s.id===o.shift_id)?.nama||o.shift_id}`;
+        ?`${alasanIcons[o.alasan]||icon('file-text')} ${escHtml(o.nama||'')}${o.jam_masuk?` (${escHtml(o.jam_masuk)}→${escHtml(o.jam_pulang||'')})`:o.jam_pulang?` (→${escHtml(o.jam_pulang)})`:''} <span style="font-size:10px;color:var(--text-muted)">[inject]</span>`
+        :`${icon('refresh-cw')} ${escHtml(state.appShifts.find(s=>s.id===o.shift_id)?.nama||o.shift_id)}`;
     const berlakuLabel=o.berlaku_untuk==='semua'?'Semua'
       :Array.isArray(o.berlaku_untuk)?o.berlaku_untuk.map(pin=>{const p=state.pegawaiList.find(x=>String(x.pin)===String(pin));return p?p.nama.split(' ')[0]:pin;}).join(', ')
       :String(o.berlaku_untuk);

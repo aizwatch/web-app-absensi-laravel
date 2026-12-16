@@ -32,12 +32,16 @@ class AuthMiddleware
                 '_source'              => 'pegawai',
                 'name'                 => $pegawai->pegawai_nama,
                 'username'             => $pegawai->pegawai_pin,
+                'nip'                  => $pegawai->pegawai_nip ?? '',
                 'role'                 => $pegawai->role ?? 'user',
                 'pegawai_pin'          => $pegawai->pegawai_pin,
                 'must_change_password' => (bool) $pegawai->must_change_password,
             ];
             if ($role === 'admin' && $auth->role !== 'admin') {
                 return response()->json(['success' => false, 'message' => 'Akses ditolak — hanya admin'], 403);
+            }
+            if ($auth->must_change_password && ! $request->is('api/auth/me', 'api/auth/change-password', 'api/auth/logout')) {
+                return response()->json(['success' => false, 'message' => 'Wajib mengganti password terlebih dahulu'], 403);
             }
             $request->attributes->set('auth_user', $auth);
             return $next($request);
@@ -67,6 +71,9 @@ class AuthMiddleware
             'pegawai_pin'          => $user->pegawai_pin,
             'must_change_password' => $user->must_change_password,
         ];
+        if ($auth->must_change_password && ! $request->is('api/auth/me', 'api/auth/change-password', 'api/auth/logout')) {
+            return response()->json(['success' => false, 'message' => 'Wajib mengganti password terlebih dahulu'], 403);
+        }
         $request->attributes->set('auth_user', $auth);
 
         return $next($request);

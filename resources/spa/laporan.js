@@ -88,7 +88,7 @@ export function printLaporanPdf(data, bulan, filterPin) {
     const dayName=tglDate.toLocaleDateString('id-ID',{weekday:'short'});
     if(isSunday||isHoliday||isNonWorkDay){
       const label=isHoliday?((state.appHolidays||[]).find(h=>h.tanggal===r.tanggal)?.nama||'Libur'):isSunday?'Minggu':(shift&&shift.nama?shift.nama:'Libur');
-      return `<tr style="background:#f0f0f0;color:#999"><td>${tglFmt} <span style="font-size:7.5px">${dayName}</span></td><td colspan="5" style="text-align:center;font-style:italic;font-size:8px;color:#c53030">${label}</td><td></td>${showOtCol?'<td></td>':''}</tr>`;
+      return `<tr style="background:#f0f0f0;color:#999"><td>${tglFmt} <span style="font-size:7.5px">${dayName}</span></td><td colspan="5" style="text-align:center;font-style:italic;font-size:8px;color:#c53030">${escHtml(label)}</td><td></td>${showOtCol?'<td></td>':''}</tr>`;
     }
     const absent=!r.scan_masuk;
     const batas=shift&&shift.batas_terlambat?(shift.batas_terlambat+':00'):null;
@@ -109,7 +109,7 @@ export function printLaporanPdf(data, bulan, filterPin) {
     }
 
     let rowBg='',statusCell='';
-    if(r.catatan){rowBg='#fff3cd';statusCell=`<span class="s-ket">${r.catatan}</span>`;}
+    if(r.catatan){rowBg='#fff3cd';statusCell=`<span class="s-ket">${escHtml(r.catatan)}</span>`;}
     else if(absent){rowBg='#fde8ec';statusCell=`<span class="s-alpha">Tidak Hadir</span>`;}
     else if(veryLate||istPenalty==='merah'){rowBg='#fde8ec';statusCell=veryLate?`<span class="s-alpha">1/2 Hari</span>`:`<span class="s-alpha">Tidak Hadir</span>`;}
     else if(istPenalty==='pink'){rowBg='#ffd6e7';statusCell=`<span class="s-alpha">1/2 Hari</span>`;}

@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class PegawaiController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         // Hitung pemakaian kuota 'lupa' (approved) per pin dalam 1 query
         $lupaUsed = DB::table('absensi_mandiri')
@@ -32,6 +32,13 @@ class PegawaiController extends Controller
                 $used = (int) $lupaUsed->get((string) $r->pin, 0);
                 $r->sisa_lupa = max(0, $quota - $used);
             });
+
+        $auth = $request->attributes->get('auth_user');
+        if (($auth->role ?? '') !== 'admin') {
+            $rows->each(function ($r) {
+                unset($r->nip, $r->telp, $r->sisa_lupa);
+            });
+        }
 
         return response()->json(['success' => true, 'data' => $rows]);
     }

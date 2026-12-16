@@ -9,9 +9,22 @@ use Illuminate\Support\Facades\Storage;
 
 class SettingsController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(['success' => true, 'data' => SettingsManager::public()]);
+        $data = SettingsManager::public();
+        $auth = $request->attributes->get('auth_user');
+
+        if (($auth->role ?? '') !== 'admin') {
+            unset($data['scan_notes'], $data['face_scan']);
+            $data['daily_overrides'] = array_map(function ($o) {
+                if (is_array($o) && is_string($o['nama'] ?? null)) {
+                    $o['nama'] = explode(' — ', $o['nama'], 2)[0];
+                }
+                return $o;
+            }, array_values((array) ($data['daily_overrides'] ?? [])));
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
     }
 
     public function store(Request $request)

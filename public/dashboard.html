@@ -259,6 +259,7 @@ function getShift(pin){
   return _appShifts.find(s=>s.id===id)||_appShifts[0]||{batas_terlambat:'08:06',batas_setengah_hari:'08:30',jam_pulang:'17:00',hari_kerja:[1,2,3,4,5,6]};
 }
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function authHeaders(){try{const raw=localStorage.getItem('_auth');const token=raw?JSON.parse(raw).token:null;return token?{'Authorization':`Bearer ${token}`}:{};}catch(e){return{};}}
 
 // ── DONUT CHART ──
 function renderDonut(hadir,terlambat,alpha,total){
@@ -287,8 +288,8 @@ function renderDonut(hadir,terlambat,alpha,total){
 async function loadSettings(){
   try {
     const [resPeg, resCfg] = await Promise.all([
-      fetch('/api/pegawai'),
-      fetch('/api/settings'),
+      fetch('/api/pegawai', { headers: authHeaders() }),
+      fetch('/api/settings', { headers: authHeaders() }),
     ]);
     const pegJson = await resPeg.json();
     const cfgJson = await resCfg.json();
@@ -312,7 +313,7 @@ function populateEmpDropdowns(){
 // ── HARIAN ──
 async function loadHarian(){
   try {
-    const res=await fetch('/api/absensi/hari-ini');
+    const res=await fetch('/api/absensi/hari-ini', { headers: authHeaders() });
     const json=await res.json();
     renderHarian(json.data||[]);
     document.getElementById('d-notice-harian').style.display='none';
@@ -451,7 +452,7 @@ async function loadBulanan(){
   const dari=`${tahun}-${mo}-01`,sampai=`${tahun}-${mo}-${String(days).padStart(2,'0')}`;
   document.getElementById('bul-body').innerHTML='<tr><td colspan="8" class="d-empty">Memuat...</td></tr>';
   try {
-    const res=await fetch(`/api/absensi/filter?tanggal_dari=${dari}&tanggal_sampai=${sampai}`);
+    const res=await fetch(`/api/absensi/filter?tanggal_dari=${dari}&tanggal_sampai=${sampai}`, { headers: authHeaders() });
     const json=await res.json();
     renderBulanan(json.data||[],tahun,mo,pinFil);
   } catch(e){
@@ -481,7 +482,7 @@ async function loadTahunan(){
   const pinFil=document.getElementById('thn-emp').value;
   document.getElementById('thn-body').innerHTML='<tr><td colspan="15" class="d-empty">Memuat data satu tahun...</td></tr>';
   try {
-    const res=await fetch(`/api/absensi/filter?tanggal_dari=${tahun}-01-01&tanggal_sampai=${tahun}-12-31`);
+    const res=await fetch(`/api/absensi/filter?tanggal_dari=${tahun}-01-01&tanggal_sampai=${tahun}-12-31`, { headers: authHeaders() });
     const json=await res.json();
     renderTahunan(json.data||[],tahun,pinFil);
   } catch(e){

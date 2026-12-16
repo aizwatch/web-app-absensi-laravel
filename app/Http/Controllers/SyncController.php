@@ -85,8 +85,7 @@ class SyncController extends Controller
         $results = [];
         foreach ($targets as $cid) {
             try {
-                $res = Http::withoutVerifying()
-                    ->withToken($token)
+                $res = Http::withToken($token)
                     ->post('https://developer.fingerspot.io/api/set_time', [
                         'trans_id' => (string) now()->timestamp,
                         'cloud_id' => $cid,
@@ -127,8 +126,7 @@ class SyncController extends Controller
             $sent = 0; $failed = 0;
             foreach ($pegawai as $p) {
                 try {
-                    $res = Http::withoutVerifying()
-                        ->withToken($token)
+                    $res = Http::withToken($token)
                         ->post('https://developer.fingerspot.io/api/set_userinfo', [
                             'trans_id' => (string) now()->timestamp,
                             'cloud_id' => $cid,
@@ -237,9 +235,9 @@ class SyncController extends Controller
 
     private function fingerspotPost(string $endpoint, array $body): array
     {
-        $res = Http::withoutVerifying()->withToken(config('services.fingerspot.api_token'))
+        $res = Http::withToken(config('services.fingerspot.api_token'))
             ->post("https://developer.fingerspot.io/api/{$endpoint}", ['trans_id' => (string) now()->timestamp] + $body);
-        Log::channel('webhook')->info(strtoupper($endpoint) . " | cloud_id={$body['cloud_id']} body=" . $res->body());
+        Log::channel('webhook')->info(strtoupper($endpoint) . " | cloud_id={$body['cloud_id']} status={$res->status()}");
         return $res->json() ?? [];
     }
 

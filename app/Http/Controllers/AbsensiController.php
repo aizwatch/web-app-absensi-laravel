@@ -26,7 +26,15 @@ class AbsensiController extends Controller
 
     public function karyawan(Request $request, string $pin)
     {
+        $auth = $request->attributes->get('auth_user');
+        if (($auth->role ?? '') !== 'admin' && (string) ($auth->pegawai_pin ?? '') !== (string) $pin) {
+            return response()->json(['success' => false, 'message' => 'Tidak punya akses'], 403);
+        }
+
         $bulan        = $request->query('bulan', now()->format('Y-m'));
+        if (! $this->bulanValid($bulan)) {
+            return response()->json(['success' => false, 'message' => 'Format bulan harus YYYY-MM'], 422);
+        }
         [$year, $month] = explode('-', $bulan);
         $dari         = "{$bulan}-01";
         $sampai       = date('Y-m-t', mktime(0, 0, 0, (int)$month, 1, (int)$year));
@@ -38,6 +46,9 @@ class AbsensiController extends Controller
     public function bermasalah(Request $request)
     {
         $bulan          = $request->query('bulan', now()->format('Y-m'));
+        if (! $this->bulanValid($bulan)) {
+            return response()->json(['success' => false, 'message' => 'Format bulan harus YYYY-MM'], 422);
+        }
         [$year, $month] = explode('-', $bulan);
         $dari           = "{$bulan}-01";
         $sampai         = date('Y-m-t', mktime(0, 0, 0, (int)$month, 1, (int)$year));
@@ -129,5 +140,10 @@ class AbsensiController extends Controller
 
         usort($problems, fn($a, $b) => strcmp($a['nama'] ?? '', $b['nama'] ?? ''));
         return response()->json(['success' => true, 'data' => array_values($problems), 'bulan' => $bulan]);
+    }
+
+    private function bulanValid(mixed $bulan): bool
+    {
+        return is_string($bulan) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $bulan) === 1;
     }
 }

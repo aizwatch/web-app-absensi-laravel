@@ -30,11 +30,11 @@ Route::prefix('auth')->group(function () {
 Route::middleware(AuthMiddleware::class)->group(function () {
     Route::prefix('absensi')->group(function () {
         Route::get('hari-ini',       [AbsensiController::class, 'hariIni']);
-        Route::get('filter',         [AbsensiController::class, 'filter']);
         Route::get('karyawan/{pin}', [AbsensiController::class, 'karyawan']);
     });
 });
 Route::middleware([AuthMiddleware::class . ':admin'])->group(function () {
+    Route::get('absensi/filter',     [AbsensiController::class, 'filter']);
     Route::get('absensi/bermasalah', [AbsensiController::class, 'bermasalah']);
 });
 

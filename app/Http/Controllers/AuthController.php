@@ -60,11 +60,8 @@ class AuthController extends Controller
             ->first();
 
         if ($pegawai) {
-            if (! $pegawai->password) {
-                return response()->json(['success' => false, 'message' => 'Akun belum diaktifkan. Minta admin untuk mereset password Anda.'], 403);
-            }
-            if (! Hash::check($password, $pegawai->password)) {
-                return response()->json(['success' => false, 'message' => 'Password salah'], 401);
+            if (! $pegawai->password || ! Hash::check($password, $pegawai->password)) {
+                return response()->json(['success' => false, 'message' => 'Username atau password salah'], 401);
             }
 
             $token = Str::random(60);
@@ -84,12 +81,8 @@ class AuthController extends Controller
 
         // ── Fallback: users table (standalone admin) ──
         $user = User::where('username', $username)->first();
-        if (! $user) {
-            return response()->json(['success' => false, 'message' => 'Username tidak ditemukan'], 401);
-        }
-
-        if (! $user->password || ! Hash::check($password, $user->password)) {
-            return response()->json(['success' => false, 'message' => 'Password salah'], 401);
+        if (! $user || ! $user->password || ! Hash::check($password, $user->password)) {
+            return response()->json(['success' => false, 'message' => 'Username atau password salah'], 401);
         }
 
         $token = Str::random(60);

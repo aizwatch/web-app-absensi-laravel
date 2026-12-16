@@ -57,12 +57,6 @@ class FaceScanController extends Controller
             'accuracy' => 'required|numeric|min:0',
         ])) return $err;
 
-        // scan ganda (auto-scan + tombol, atau ketuk dua kali): satu absen wajah per PIN per menit
-        // ponytail: cek-lalu-insert tanpa lock, dua request persis bersamaan masih bisa lolos; AbsensiService tetap menyatukan scan <5 menit
-        $terakhir = DB::table('att_log')->where('pin', $pin)->where('sn', 'FACE')
-            ->where('scan_date', '>', now()->subSeconds(self::MIN_INTERVAL_S)->format('Y-m-d H:i:s'))->max('scan_date');
-        if ($terakhir) return $this->fail('Absen sudah tercatat '.(int) now()->diffInSeconds($terakhir, true).' detik lalu. Tunggu sebentar bila ingin absen lagi.', 409);
-
         $stored = DB::table('pegawai')->where('pegawai_pin', $pin)->value('face_descriptor');
         if (! $stored) return $this->fail('Wajah belum didaftarkan', 409);
         if (! $desc = $this->descriptor($request)) return $this->fail('Data wajah tidak valid', 422);
@@ -81,16 +75,32 @@ class FaceScanController extends Controller
             return $this->tolak($pin, $selisih, 'Di luar area absen ('.round($jarak).' m dari '.$lokasi['nama'].', maks '.$lokasi['radius_m'].' m)');
 
         $now = now();
-        DB::table('att_log')->insert([
-            'sn'         => 'FACE',
-            'scan_date'  => $now->format('Y-m-d H:i:s'),
-            'pin'        => $pin,
-            'verifymode' => 1,
-            'inoutmode'  => 0,
-            'reserved'   => 0,
-            'work_code'  => 0,
-            'att_id'     => '0',
-        ]);
+        $error = DB::transaction(function () use ($pin, $now) {
+            DB::table('pegawai')->where('pegawai_pin', $pin)->lockForUpdate()->first(['pegawai_pin']);
+
+            // satu absen wajah per PIN per menit (auto-scan + tombol, atau ketuk dua kali)
+            $terakhir = DB::table('att_log')->where('pin', $pin)->where('sn', 'FACE')
+                ->where('scan_date', '>', $now->copy()->subSeconds(self::MIN_INTERVAL_S)->format('Y-m-d H:i:s'))
+                ->max('scan_date');
+            if ($terakhir) {
+                return 'Absen sudah tercatat '.(int) now()->diffInSeconds($terakhir, true).' detik lalu. Tunggu sebentar bila ingin absen lagi.';
+            }
+
+            DB::table('att_log')->insert([
+                'sn'         => 'FACE',
+                'scan_date'  => $now->format('Y-m-d H:i:s'),
+                'pin'        => $pin,
+                'verifymode' => 1,
+                'inoutmode'  => 0,
+                'reserved'   => 0,
+                'work_code'  => 0,
+                'att_id'     => '0',
+            ]);
+
+            return null;
+        });
+        if ($error) return $this->fail($error, 409);
+
         $request->file('foto')->storeAs('face/scan/'.$now->format('Y-m-d'), "{$pin}_".$now->format('His').'.jpg');
         // selisih saat berhasil ikut dicatat: menunjukkan seberapa dekat karyawan ke batas threshold
         Log::info('face scan berhasil', ['pin' => $pin, 'selisih' => $selisih]);

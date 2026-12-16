@@ -48,12 +48,12 @@ class WebhookController extends Controller
         $data     = $request->input('data');
         $payload  = $request->all();
 
-        if (!$type || !$cloudId || !$data) {
+        if (!is_string($type) || $type === '' || !is_string($cloudId) || $cloudId === '' || !is_array($data) || !$data) {
             $this->logWebhook('INVALID', $payload, 'payload tidak lengkap');
             return response()->json(['success' => false, 'message' => 'Payload tidak valid'], 400);
         }
 
-        if (!in_array($cloudId, $this->cloudIds())) {
+        if (!in_array($cloudId, $this->cloudIds(), true)) {
             $this->logWebhook('REJECTED', $payload, 'cloud_id tidak dikenal');
             return response()->json(['success' => false, 'message' => 'Cloud ID tidak dikenal'], 401);
         }
@@ -99,7 +99,7 @@ class WebhookController extends Controller
                 return response()->json(['success' => true, 'message' => 'Data sudah ada, diabaikan']);
             }
             $this->logWebhook('ERROR', $payload, $e->getMessage());
-            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+            return response()->json(['success' => false, 'message' => 'Gagal menyimpan data absensi'], 500);
         }
     }
 }
